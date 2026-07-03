@@ -1,4 +1,21 @@
-import type { Scene } from "./cut";
+import type { Cut, Scene, Segment } from "./cut";
+
+const seg = (
+  action: string,
+  duration: number,
+  extra: { speaker?: string; text?: string; se?: string } = {},
+): Segment => ({
+  picture: { layoutPath: "/placeholder.svg", gengaPath: "" },
+  action: { description: action },
+  dialogue: { speaker: extra.speaker ?? "", text: extra.text ?? "" },
+  soundEffect: { name: extra.se ?? "", assetPath: "" },
+  duration,
+});
+
+const cut = (...segments: Segment[]): Cut => ({
+  background: { imagePath: "" },
+  segments,
+});
 
 export const sampleScenes: Scene[] = [
   {
@@ -10,68 +27,31 @@ export const sampleScenes: Scene[] = [
     },
     dialogue: { speaker: "Aoi", text: "We're gonna make it!" },
     cuts: [
-      {
-        background: { imagePath: "" },
-        segments: [
-          {
-            picture: { layoutPath: "/placeholder.svg", gengaPath: "" },
-            action: { description: "Alarm clock rattles on the desk" },
-            dialogue: { speaker: "", text: "" },
-            soundEffect: { name: "Alarm clock ringing", assetPath: "" },
-            duration: 3,
-          },
-        ],
-      },
-      {
-        background: { imagePath: "" },
-        segments: [
-          {
-            picture: { layoutPath: "/placeholder.svg", gengaPath: "" },
-            action: { description: "Aoi rolls over, pulls the blanket up" },
-            dialogue: { speaker: "Aoi", text: "...five more minutes." },
-            soundEffect: { name: "", assetPath: "" },
-            duration: 2.5,
-          },
-          {
-            picture: { layoutPath: "/placeholder.svg", gengaPath: "" },
-            action: { description: "Her eyes snap open" },
-            dialogue: { speaker: "Aoi", text: "...wait, what time is it?!" },
-            soundEffect: { name: "Clock ticking", assetPath: "" },
-            duration: 1.5,
-          },
-        ],
-      },
-      {
-        background: { imagePath: "" },
-        segments: [
-          {
-            picture: { layoutPath: "/placeholder.svg", gengaPath: "" },
-            action: { description: "She bolts upright" },
-            dialogue: { speaker: "", text: "" },
-            soundEffect: { name: "Door slams shut", assetPath: "" },
-            duration: 1.5,
-          },
-        ],
-      },
-      {
-        background: { imagePath: "" },
-        segments: [
-          {
-            picture: { layoutPath: "/placeholder.svg", gengaPath: "" },
-            action: { description: "Ema leans in through the doorway" },
-            dialogue: { speaker: "Ema", text: "Aoi! The layouts are due today!" },
-            soundEffect: { name: "Phone buzzing", assetPath: "" },
-            duration: 4,
-          },
-          {
-            picture: { layoutPath: "/placeholder.svg", gengaPath: "" },
-            action: { description: "Aoi sprints down the hallway" },
-            dialogue: { speaker: "Aoi", text: "We're gonna make it!" },
-            soundEffect: { name: "Fast footsteps", assetPath: "" },
-            duration: 3.5,
-          },
-        ],
-      },
+      cut(seg("Alarm clock rattles on the desk", 3, { se: "Alarm clock ringing" })),
+      cut(
+        seg("Aoi rolls over, pulls the blanket up", 2.5, {
+          speaker: "Aoi",
+          text: "...five more minutes.",
+        }),
+        seg("Her eyes snap open", 1.5, {
+          speaker: "Aoi",
+          text: "...wait, what time is it?!",
+          se: "Clock ticking",
+        }),
+      ),
+      cut(seg("She bolts upright", 1.5, { se: "Door slams shut" })),
+      cut(
+        seg("Ema leans in through the doorway", 4, {
+          speaker: "Ema",
+          text: "Aoi! The layouts are due today!",
+          se: "Phone buzzing",
+        }),
+        seg("Aoi sprints down the hallway", 3.5, {
+          speaker: "Aoi",
+          text: "We're gonna make it!",
+          se: "Fast footsteps",
+        }),
+      ),
     ],
   },
   {
@@ -83,49 +63,22 @@ export const sampleScenes: Scene[] = [
     },
     dialogue: { speaker: "Honda", text: "Cutting it close, Miyamori!" },
     cuts: [
-      {
-        background: { imagePath: "" },
-        segments: [
-          {
-            picture: { layoutPath: "/placeholder.svg", gengaPath: "" },
-            action: { description: "Aoi bursts through the studio door" },
-            dialogue: { speaker: "Aoi", text: "Sorry! Layouts, coming through!" },
-            soundEffect: { name: "Door bang", assetPath: "" },
-            duration: 2.5,
-          },
-        ],
-      },
-      {
-        background: { imagePath: "" },
-        segments: [
-          {
-            picture: { layoutPath: "/placeholder.svg", gengaPath: "" },
-            action: { description: "She slides the stack across Honda's desk" },
-            dialogue: { speaker: "Aoi", text: "All twenty cuts. Counted twice." },
-            soundEffect: { name: "Paper thump", assetPath: "" },
-            duration: 3,
-          },
-          {
-            picture: { layoutPath: "/placeholder.svg", gengaPath: "" },
-            action: { description: "She slumps into a chair, exhales" },
-            dialogue: { speaker: "", text: "" },
-            soundEffect: { name: "Chair creak", assetPath: "" },
-            duration: 2,
-          },
-        ],
-      },
-      {
-        background: { imagePath: "" },
-        segments: [
-          {
-            picture: { layoutPath: "/placeholder.svg", gengaPath: "" },
-            action: { description: "Slow pan across the production floor" },
-            dialogue: { speaker: "", text: "" },
-            soundEffect: { name: "Studio ambience", assetPath: "" },
-            duration: 4,
-          },
-        ],
-      },
+      cut(
+        seg("Aoi bursts through the studio door", 2.5, {
+          speaker: "Aoi",
+          text: "Sorry! Layouts, coming through!",
+          se: "Door bang",
+        }),
+      ),
+      cut(
+        seg("She slides the stack across Honda's desk", 3, {
+          speaker: "Aoi",
+          text: "All twenty cuts. Counted twice.",
+          se: "Paper thump",
+        }),
+        seg("She slumps into a chair, exhales", 2, { se: "Chair creak" }),
+      ),
+      cut(seg("Slow pan across the production floor", 4, { se: "Studio ambience" })),
     ],
   },
 ];

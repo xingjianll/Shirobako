@@ -1,121 +1,133 @@
 import type { ReactNode } from "react";
-import { sampleScenes } from "./sample-storyboard";
+import { cutsDuration, segmentCount, type Entity, type Scene } from "./cut";
 import "./Storyboard.css";
 
-export default function Storyboard() {
-  const lastScene = sampleScenes.length - 1;
-  const totalCuts = sampleScenes.reduce((n, s) => n + s.cuts.length, 0);
-  const totalTime = sampleScenes
-    .flatMap((s) => s.cuts)
-    .flatMap((c) => c.segments)
-    .reduce((sum, seg) => sum + seg.duration, 0);
+const HEADERS: [string, string][] = [
+  ["CUT", "カット"],
+  ["PICTURE", "画面"],
+  ["DIALOGUE", "セリフ"],
+  ["ACTION", "アクション"],
+  ["SOUNDEFFECT", "効果音"],
+  ["DUR", "秒"],
+];
+
+const formatSeconds = (seconds: number) => `${seconds.toFixed(1)}s`;
+
+const names = (entities: Entity[]) =>
+  entities.map((entity) => entity.name).join(" · ");
+
+function SlateCell({
+  scene,
+  sceneIndex,
+  rowCount,
+}: {
+  scene: Scene;
+  sceneIndex: number;
+  rowCount: number;
+}) {
+  return (
+    <td className="slate-cell" rowSpan={rowCount}>
+      <div className="slate-wrap">
+        <p className="scene-no">
+          SCENE {String(sceneIndex + 1).padStart(2, "0")}
+        </p>
+        <div className="slate-scroll">
+          <div className="slate-inner">
+            <div className="slate-body">
+              <h2 className="scene-title">{scene.set.name}</h2>
+              <dl className="meta">
+                <div>
+                  <dt>Characters</dt>
+                  <dd>{names(scene.characters)}</dd>
+                </div>
+                <div>
+                  <dt>Props</dt>
+                  <dd>{names(scene.props)}</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+          <div className="stats-zone">
+            <dl className="stats">
+              <div className="stat">
+                <dt>Cuts</dt>
+                <dd>{scene.cuts.length}</dd>
+              </div>
+              <div className="stat">
+                <dt>Dur</dt>
+                <dd>{formatSeconds(cutsDuration(scene.cuts))}</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+        <div className="stats-spacer" />
+      </div>
+    </td>
+  );
+}
+
+export default function Storyboard({ scenes }: { scenes: Scene[] }) {
+  const totalCuts = scenes.reduce((n, scene) => n + scene.cuts.length, 0);
+  const totalTime = scenes.reduce(
+    (total, scene) => total + cutsDuration(scene.cuts),
+    0,
+  );
 
   const rows: ReactNode[] = [];
   let cutNo = 0;
 
-  sampleScenes.forEach((scene, sceneIndex) => {
-    const isLastScene = sceneIndex === lastScene;
+  scenes.forEach((scene, sceneIndex) => {
     const lastCut = scene.cuts.length - 1;
-    const sceneRowCount = scene.cuts.reduce(
-      (n, cut) => n + cut.segments.length,
-      0,
-    );
-    const sceneTime = scene.cuts
-      .flatMap((c) => c.segments)
-      .reduce((sum, seg) => sum + seg.duration, 0);
-    let firstRowOfScene = true;
+    const rowCount = segmentCount(scene.cuts);
 
     scene.cuts.forEach((cut, cutIndex) => {
       cutNo++;
-      const cutLabel = cutNo;
       const isLastCut = cutIndex === lastCut;
 
       cut.segments.forEach((segment, segmentIndex) => {
+        const isFirstRow = cutIndex === 0 && segmentIndex === 0;
         const isCutEnd = segmentIndex === cut.segments.length - 1;
-        const classes: string[] = [];
-        if (firstRowOfScene && sceneIndex > 0) classes.push("scene-start");
-        if (isCutEnd && isLastCut) classes.push("scene-end");
-        else if (isCutEnd) classes.push("cut-end");
-
-        const cells: ReactNode[] = [];
-
-        if (firstRowOfScene) {
-          firstRowOfScene = false;
-          cells.push(
-            <td key="slate" className="slate-cell" rowSpan={sceneRowCount}>
-              <div className="slate-wrap">
-              <div className="slate-scroll">
-              <div className="slate-inner">
-                <p className="scene-no">
-                  SCENE {String(sceneIndex + 1).padStart(2, "0")}
-                </p>
-                <div className="slate-body">
-                <h2 className="scene-title">{scene.set.name}</h2>
-                <dl className="meta">
-                  <div>
-                    <dt>Characters</dt>
-                    <dd>{scene.characters.map((c) => c.name).join(" · ")}</dd>
-                  </div>
-                  <div>
-                    <dt>Props</dt>
-                    <dd>{scene.props.map((p) => p.name).join(" · ")}</dd>
-                  </div>
-                </dl>
-                </div>
-              </div>
-              <div className="stats-zone">
-              <dl className="stats">
-                <div className="stat">
-                  <dt>Cuts</dt>
-                  <dd>{scene.cuts.length}</dd>
-                </div>
-                <div className="stat">
-                  <dt>Dur</dt>
-                  <dd>{sceneTime.toFixed(1)}s</dd>
-                </div>
-              </dl>
-              </div>
-              </div>
-              <div className="stats-spacer" />
-              </div>
-            </td>,
-          );
-        }
-
-        if (segmentIndex === 0) {
-          cells.push(
-            <td
-              key="cut"
-              className={isLastCut ? "cd cut-no cut-no-last" : "cd cut-no"}
-              rowSpan={cut.segments.length}
-            >
-              <div className="cd-box">{cutLabel}</div>
-            </td>,
-          );
-        }
-
-        cells.push(
-          <td key="pic" className="pic-cell">
-            <div className="picture">
-              {segment.picture.layoutPath ? (
-                <img src={segment.picture.layoutPath} alt="" />
-              ) : null}
-            </div>
-          </td>,
-          <td key="dlg">{segment.dialogue.text}</td>,
-          <td key="act">{segment.action.description}</td>,
-          <td key="se">{segment.soundEffect.name}</td>,
-          <td key="dur" className="cd dur">
-            <div className="cd-box">{segment.duration}</div>
-          </td>,
-        );
+        const rowClass =
+          [
+            isFirstRow && sceneIndex > 0 && "scene-start",
+            isCutEnd && isLastCut && "scene-end",
+          ]
+            .filter(Boolean)
+            .join(" ") || undefined;
 
         rows.push(
           <tr
             key={`${sceneIndex}-${cutIndex}-${segmentIndex}`}
-            className={classes.length ? classes.join(" ") : undefined}
+            className={rowClass}
           >
-            {cells}
+            {isFirstRow ? (
+              <SlateCell
+                scene={scene}
+                sceneIndex={sceneIndex}
+                rowCount={rowCount}
+              />
+            ) : null}
+            {segmentIndex === 0 ? (
+              <td
+                className={"cd cut-no" + (isLastCut ? " scene-end" : "")}
+                rowSpan={cut.segments.length}
+              >
+                <div className="cd-box">{cutNo}</div>
+              </td>
+            ) : null}
+            <td className="pic-cell">
+              <div className="picture">
+                {segment.picture.layoutPath ? (
+                  <img src={segment.picture.layoutPath} alt="" />
+                ) : null}
+              </div>
+            </td>
+            <td>{segment.dialogue.text}</td>
+            <td>{segment.action.description}</td>
+            <td>{segment.soundEffect.name}</td>
+            <td className="cd dur">
+              <div className="cd-box">{segment.duration}</div>
+            </td>
           </tr>,
         );
       });
@@ -149,24 +161,12 @@ export default function Storyboard() {
         <thead>
           <tr>
             <th className="th-blank" />
-            <th>
-              CUT<span className="jp">カット</span>
-            </th>
-            <th>
-              PICTURE<span className="jp">画面</span>
-            </th>
-            <th>
-              DIALOGUE<span className="jp">セリフ</span>
-            </th>
-            <th>
-              ACTION<span className="jp">アクション</span>
-            </th>
-            <th>
-              SOUNDEFFECT<span className="jp">効果音</span>
-            </th>
-            <th>
-              DUR<span className="jp">秒</span>
-            </th>
+            {HEADERS.map(([en, jp]) => (
+              <th key={en}>
+                {en}
+                <span className="jp">{jp}</span>
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>{rows}</tbody>
@@ -175,8 +175,7 @@ export default function Storyboard() {
       <footer className="masthead">
         <p className="eyebrow">絵コンテ STORYBOARD</p>
         <p className="mast-total">
-          {sampleScenes.length} scenes · {totalCuts} cuts ·{" "}
-          {totalTime.toFixed(1)}s
+          {scenes.length} scenes · {totalCuts} cuts · {formatSeconds(totalTime)}
         </p>
       </footer>
     </main>
