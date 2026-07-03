@@ -27,6 +27,24 @@ export type Segment = {
   duration: Duration;
 };
 
+export type Background = {
+  imagePath: string;
+};
+
 export type Cut = {
+  background: Background;
   segments: Segment[];
+};
+
+export type Entity = {
+  name: string;
+};
+
+export type Scene = {
+  set: Entity;
+  characters: Entity[];
+  props: Entity[];
+  dialogue: Dialogue;
+  action: Action;
+  cuts: Cut[];
 };

@@ -1,7 +1,14 @@
-# Tauri + React + Typescript
+action dialogue soundeffect + layout goes into generation
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+a scene contains multiple cuts.
 
-## Recommended IDE Setup
+a scene can reference entities.
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+the entities of a story is called the ontology of the story.
+
+entities can be roughly split into character, setting, prop.
+
+each entity can have assets i.e. pictures or sound.
+
+each cut has an optional layout.
+layout is generated from picture + assets, or it can be composed.
