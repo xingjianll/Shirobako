@@ -1,0 +1,14 @@
+.col-res-id {
+  width: 260px;
+}
+
+.res-id-cell {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--accent);
+}
+
+.res-path-cell {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}

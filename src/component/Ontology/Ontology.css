@@ -1,0 +1,28 @@
+.col-kind {
+  width: 130px;
+}
+
+.col-name {
+  width: 220px;
+}
+
+.col-res {
+  width: 240px;
+}
+
+.kind-cell {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.name-cell {
+  font-weight: 600;
+}
+
+.res-cell {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}

@@ -61,11 +61,29 @@ pub struct Cut {
     pub segments: Vec<Segment>,
 }
 
+pub type EntityId = String;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Entity {
-    pub name: String,
-    pub resources: Vec<ResourceId>,
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Entity {
+    Location {
+        id: EntityId,
+        name: String,
+        description: String,
+        resources: Vec<ResourceId>,
+    },
+    Character {
+        id: EntityId,
+        name: String,
+        description: String,
+        resources: Vec<ResourceId>,
+    },
+    Prop {
+        id: EntityId,
+        name: String,
+        description: String,
+        resources: Vec<ResourceId>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

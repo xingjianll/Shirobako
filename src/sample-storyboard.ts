@@ -1,13 +1,18 @@
-import type { Cut, Entity, Scene, Segment } from "./domain";
+import type { Cut, Entity, EntityId, Scene, Segment } from "./domain";
+import { entityById } from "./sample-ontology";
 
-const ent = (name: string): Entity => ({ name, resources: [] });
+const ent = (id: EntityId): Entity => {
+  const entity = entityById(id);
+  if (!entity) throw new Error(id);
+  return entity;
+};
 
 const seg = (
   action: string,
   duration: number,
   extra: { speaker?: string; text?: string; se?: string } = {},
 ): Segment => ({
-  picture: { kind: "image", image: "/placeholder.svg" },
+  picture: { kind: "image", image: "placeholder" },
   action: { description: action },
   dialogue: { speaker: extra.speaker ?? "", text: extra.text ?? "" },
   soundEffect: { name: extra.se ?? "", assetPath: "" },
@@ -21,9 +26,9 @@ const cut = (...segments: Segment[]): Cut => ({
 
 export const sampleScenes: Scene[] = [
   {
-    set: ent("Apartment interior — morning"),
-    characters: [ent("Aoi"), ent("Ema")],
-    props: [ent("Alarm clock"), ent("Phone"), ent("Layout drafts")],
+    set: ent("apartment"),
+    characters: [ent("aoi"), ent("ema")],
+    props: [ent("alarm-clock"), ent("phone"), ent("layout-drafts")],
     action: {
       description: "Aoi oversleeps on layout deadline day and races to the studio.",
     },
@@ -65,9 +70,9 @@ export const sampleScenes: Scene[] = [
     ],
   },
   {
-    set: ent("Musashino Animation — production floor"),
-    characters: [ent("Aoi"), ent("Honda")],
-    props: [ent("Layout stack"), ent("Desk"), ent("Coffee cup")],
+    set: ent("studio"),
+    characters: [ent("aoi"), ent("honda")],
+    props: [ent("layout-stack"), ent("desk"), ent("coffee-cup")],
     action: {
       description: "Aoi delivers the layouts with minutes to spare.",
     },
@@ -89,7 +94,7 @@ export const sampleScenes: Scene[] = [
         seg("She slumps into a chair, exhales", 2, { se: "Chair creak" }),
       ),
       cut({
-        picture: { kind: "sceneShot", sceneShot: "/sample-world.json" },
+        picture: { kind: "sceneShot", sceneShot: "studio-world" },
         action: { description: "Slow pan across the production floor" },
         dialogue: { speaker: "", text: "" },
         soundEffect: { name: "Studio ambience", assetPath: "" },

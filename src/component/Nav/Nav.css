@@ -1,0 +1,21 @@
+.page-nav {
+  display: flex;
+  align-items: baseline;
+  gap: 22px;
+}
+
+.page-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.page-link-active {
+  color: var(--accent);
+}

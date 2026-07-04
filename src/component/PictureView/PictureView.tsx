@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Picture, ResourceId } from "../../domain";
+import { resourcePath } from "../../sample-resources";
 
 const SHOT_WIDTH = 1280;
 const SHOT_HEIGHT = 720;
@@ -53,7 +54,7 @@ const renderShot = (world: ResourceId): Promise<string> => {
   let shot = shotCache.get(world);
   if (!shot) {
     shot = (async () => {
-      const root = await loadWorld(world);
+      const root = await loadWorld(resourcePath(world));
       const scene =
         root instanceof THREE.Scene ? root : new THREE.Scene().add(root);
       if (!hasLight(scene)) {
@@ -105,7 +106,7 @@ function SceneShot({ world }: { world: ResourceId }) {
 export default function PictureView({ picture }: { picture: Picture }) {
   switch (picture.kind) {
     case "image":
-      return picture.image ? <img src={picture.image} alt="" /> : null;
+      return picture.image ? <img src={resourcePath(picture.image)} alt="" /> : null;
     case "sceneShot":
       return picture.sceneShot ? <SceneShot world={picture.sceneShot} /> : null;
   }

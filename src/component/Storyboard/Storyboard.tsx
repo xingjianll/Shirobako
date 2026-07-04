@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { cutsDuration, segmentCount, type Entity, type Scene } from "../../domain";
 import Player, { buildPlaylist } from "../Player/Player";
 import PictureView from "../PictureView/PictureView";
+import Tap from "../Tap/Tap";
 import "./Storyboard.css";
 
 const HEADERS: [string, string][] = [
@@ -68,7 +69,13 @@ function SlateCell({
   );
 }
 
-export default function Storyboard({ scenes }: { scenes: Scene[] }) {
+export default function Storyboard({
+  scenes,
+  nav,
+}: {
+  scenes: Scene[];
+  nav: ReactNode;
+}) {
   const totalCuts = scenes.reduce((n, scene) => n + scene.cuts.length, 0);
   const totalTime = scenes.reduce(
     (total, scene) => total + cutsDuration(scene.cuts),
@@ -138,17 +145,7 @@ export default function Storyboard({ scenes }: { scenes: Scene[] }) {
 
   return (
     <main className="sheet">
-      <svg
-        className="tap"
-        viewBox="0 0 480 12"
-        width="480"
-        height="12"
-        aria-hidden="true"
-      >
-        <circle cx="6" cy="6" r="5" />
-        <rect x="225" y="1" width="30" height="10" rx="5" />
-        <circle cx="474" cy="6" r="5" />
-      </svg>
+      <Tap />
 
       <table className="board">
         <colgroup>
@@ -183,7 +180,7 @@ export default function Storyboard({ scenes }: { scenes: Scene[] }) {
       </table>
 
       <footer className="masthead">
-        <p className="eyebrow">絵コンテ STORYBOARD</p>
+        {nav}
         <p className="mast-total">
           {scenes.length} scenes · {totalCuts} cuts · {formatSeconds(totalTime)}
         </p>
