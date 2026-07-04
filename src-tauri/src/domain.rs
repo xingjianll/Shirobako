@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+pub type RichText = String;
+
 pub type ResourceId = String;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -19,20 +21,20 @@ pub enum Picture {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Action {
-    pub description: String,
+    pub description: RichText,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Dialogue {
-    pub speaker: String,
-    pub text: String,
+    pub speaker: RichText,
+    pub text: RichText,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SoundEffect {
-    pub name: String,
+    pub name: RichText,
     pub asset_path: String,
 }
 
@@ -69,19 +71,19 @@ pub enum Entity {
     Location {
         id: EntityId,
         name: String,
-        description: String,
+        description: RichText,
         resources: Vec<ResourceId>,
     },
     Character {
         id: EntityId,
         name: String,
-        description: String,
+        description: RichText,
         resources: Vec<ResourceId>,
     },
     Prop {
         id: EntityId,
         name: String,
-        description: String,
+        description: RichText,
         resources: Vec<ResourceId>,
     },
 }

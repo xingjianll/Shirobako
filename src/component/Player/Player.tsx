@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Scene, Segment } from "../../domain";
 import "./Player.css";
 import PictureView from "../PictureView/PictureView";
+import RichText from "../RichText/RichText";
 
 export type PlaylistItem = {
   segment: Segment;
@@ -76,7 +77,9 @@ export default function Player({
           </div>
           <div className="stage-chip">CUT {cutNo}</div>
           {segment.dialogue.text ? (
-            <div className="stage-dialogue">{segment.dialogue.text}</div>
+            <div className="stage-dialogue">
+              <RichText text={segment.dialogue.text} />
+            </div>
           ) : null}
         </div>
         <div className="player-bar">

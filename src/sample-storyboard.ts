@@ -40,7 +40,7 @@ export const sampleScenes: Scene[] = [
         }),
       ),
       cut(
-        seg("Aoi rolls over, pulls the blanket up", 2.5, {
+        seg("[/aoi/] rolls over, pulls the blanket up", 2.5, {
           speaker: "Aoi",
           text: "...five more minutes.",
         }),
@@ -56,12 +56,12 @@ export const sampleScenes: Scene[] = [
         }),
       ),
       cut(
-        seg("Ema leans in through the doorway", 4, {
+        seg("[/ema/] leans in through the doorway", 4, {
           speaker: "Ema",
-          text: "Aoi! The layouts are due today!",
+          text: "[/aoi/]! The layouts are due today!",
           se: "Phone buzzing",
         }),
-        seg("Aoi sprints down the hallway", 3.5, {
+        seg("[/aoi/] sprints down the hallway", 3.5, {
           speaker: "Aoi",
           text: "We're gonna make it!",
           se: "Fast footsteps",
@@ -79,14 +79,14 @@ export const sampleScenes: Scene[] = [
     dialogue: { speaker: "Honda", text: "Cutting it close, Miyamori!" },
     cuts: [
       cut(
-        seg("Aoi bursts through the studio door", 2.5, {
+        seg("[/aoi/] bursts through the studio door", 2.5, {
           speaker: "Aoi",
           text: "Sorry! Layouts, coming through!",
           se: "Door bang",
         }),
       ),
       cut(
-        seg("She slides the stack across Honda's desk", 3, {
+        seg("She slides the [/layout-stack/] across the [/desk/] of [/honda/]", 3, {
           speaker: "Aoi",
           text: "All twenty cuts. Counted twice.",
           se: "Paper thump",

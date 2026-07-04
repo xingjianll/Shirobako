@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Entity } from "../../domain";
 import Tap from "../Tap/Tap";
+import RichText from "../RichText/RichText";
 import "../Storyboard/Storyboard.css";
 import "./Ontology.css";
 
@@ -48,7 +49,9 @@ export default function Ontology({
             <tr key={entity.id}>
               <td className="kind-cell">{KIND_LABELS[entity.kind]}</td>
               <td className="name-cell">{entity.name}</td>
-              <td>{entity.description}</td>
+              <td>
+                <RichText text={entity.description} />
+              </td>
               <td className="res-cell">{entity.resources.join(" · ")}</td>
             </tr>
           ))}

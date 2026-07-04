@@ -1,4 +1,6 @@
+import type { RichText } from "./rich-text";
+
 export type SoundEffect = {
-  name: string;
+  name: RichText;
   assetPath: string;
 };

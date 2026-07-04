@@ -3,6 +3,7 @@ import { cutsDuration, segmentCount, type Entity, type Scene } from "../../domai
 import Player, { buildPlaylist } from "../Player/Player";
 import PictureView from "../PictureView/PictureView";
 import Tap from "../Tap/Tap";
+import RichText from "../RichText/RichText";
 import "./Storyboard.css";
 
 const HEADERS: [string, string][] = [
@@ -131,9 +132,15 @@ export default function Storyboard({
                 <PictureView picture={segment.picture} />
               </div>
             </td>
-            <td>{segment.dialogue.text}</td>
-            <td>{segment.action.description}</td>
-            <td>{segment.soundEffect.name}</td>
+            <td>
+              <RichText text={segment.dialogue.text} />
+            </td>
+            <td>
+              <RichText text={segment.action.description} />
+            </td>
+            <td>
+              <RichText text={segment.soundEffect.name} />
+            </td>
             <td className="cd dur">
               <div className="cd-box">{segment.duration}</div>
             </td>
