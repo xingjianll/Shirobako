@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
-import { cutsDuration, segmentCount, type Entity, type Scene } from "./cut";
+import { useMemo, useState, type ReactNode } from "react";
+import { cutsDuration, segmentCount, type Entity, type Scene } from "../../domain";
+import Player, { buildPlaylist } from "../Player/Player";
+import PictureView from "../PictureView/PictureView";
 import "./Storyboard.css";
 
 const HEADERS: [string, string][] = [
@@ -72,6 +74,8 @@ export default function Storyboard({ scenes }: { scenes: Scene[] }) {
     (total, scene) => total + cutsDuration(scene.cuts),
     0,
   );
+  const playlist = useMemo(() => buildPlaylist(scenes), [scenes]);
+  const [playerIndex, setPlayerIndex] = useState<number | null>(null);
 
   const rows: ReactNode[] = [];
   let cutNo = 0;
@@ -117,9 +121,7 @@ export default function Storyboard({ scenes }: { scenes: Scene[] }) {
             ) : null}
             <td className="pic-cell">
               <div className="picture">
-                {segment.picture.layoutPath ? (
-                  <img src={segment.picture.layoutPath} alt="" />
-                ) : null}
+                <PictureView picture={segment.picture} />
               </div>
             </td>
             <td>{segment.dialogue.text}</td>
@@ -165,6 +167,14 @@ export default function Storyboard({ scenes }: { scenes: Scene[] }) {
               <th key={en}>
                 {en}
                 <span className="jp">{jp}</span>
+                {en === "PICTURE" ? (
+                  <button
+                    className="pic-play"
+                    onClick={() => setPlayerIndex(0)}
+                  >
+                    ▶
+                  </button>
+                ) : null}
               </th>
             ))}
           </tr>
@@ -178,6 +188,14 @@ export default function Storyboard({ scenes }: { scenes: Scene[] }) {
           {scenes.length} scenes · {totalCuts} cuts · {formatSeconds(totalTime)}
         </p>
       </footer>
+
+      {playerIndex !== null ? (
+        <Player
+          playlist={playlist}
+          initialIndex={playerIndex}
+          onClose={() => setPlayerIndex(null)}
+        />
+      ) : null}
     </main>
   );
 }

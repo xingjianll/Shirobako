@@ -1,4 +1,4 @@
-import Storyboard from "./Storyboard";
+import Storyboard from "./component/Storyboard/Storyboard";
 import { sampleScenes } from "./sample-storyboard";
 
 function App() {

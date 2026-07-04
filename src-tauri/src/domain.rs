@@ -1,10 +1,19 @@
 use serde::{Deserialize, Serialize};
 
+pub type ResourceId = String;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Picture {
-    pub layout_path: String,
-    pub genga_path: String,
+pub struct Resource {
+    pub id: ResourceId,
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Picture {
+    Image { image: ResourceId },
+    SceneShot { scene_shot: ResourceId },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -56,6 +65,7 @@ pub struct Cut {
 #[serde(rename_all = "camelCase")]
 pub struct Entity {
     pub name: String,
+    pub resources: Vec<ResourceId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

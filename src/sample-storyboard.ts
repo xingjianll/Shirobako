@@ -1,11 +1,13 @@
-import type { Cut, Scene, Segment } from "./cut";
+import type { Cut, Entity, Scene, Segment } from "./domain";
+
+const ent = (name: string): Entity => ({ name, resources: [] });
 
 const seg = (
   action: string,
   duration: number,
   extra: { speaker?: string; text?: string; se?: string } = {},
 ): Segment => ({
-  picture: { layoutPath: "/placeholder.svg", gengaPath: "" },
+  picture: { kind: "image", image: "/placeholder.svg" },
   action: { description: action },
   dialogue: { speaker: extra.speaker ?? "", text: extra.text ?? "" },
   soundEffect: { name: extra.se ?? "", assetPath: "" },
@@ -19,15 +21,19 @@ const cut = (...segments: Segment[]): Cut => ({
 
 export const sampleScenes: Scene[] = [
   {
-    set: { name: "Apartment interior — morning" },
-    characters: [{ name: "Aoi" }, { name: "Ema" }],
-    props: [{ name: "Alarm clock" }, { name: "Phone" }, { name: "Layout drafts" }],
+    set: ent("Apartment interior — morning"),
+    characters: [ent("Aoi"), ent("Ema")],
+    props: [ent("Alarm clock"), ent("Phone"), ent("Layout drafts")],
     action: {
       description: "Aoi oversleeps on layout deadline day and races to the studio.",
     },
     dialogue: { speaker: "Aoi", text: "We're gonna make it!" },
     cuts: [
-      cut(seg("Alarm clock rattles on the desk", 3, { se: "Alarm clock ringing" })),
+      cut(
+        seg("Alarm clock rattles on the desk", 3, {
+          se: "Alarm clock ringing",
+        }),
+      ),
       cut(
         seg("Aoi rolls over, pulls the blanket up", 2.5, {
           speaker: "Aoi",
@@ -39,7 +45,11 @@ export const sampleScenes: Scene[] = [
           se: "Clock ticking",
         }),
       ),
-      cut(seg("She bolts upright", 1.5, { se: "Door slams shut" })),
+      cut(
+        seg("She bolts upright", 1.5, {
+          se: "Door slams shut",
+        }),
+      ),
       cut(
         seg("Ema leans in through the doorway", 4, {
           speaker: "Ema",
@@ -55,9 +65,9 @@ export const sampleScenes: Scene[] = [
     ],
   },
   {
-    set: { name: "Musashino Animation — production floor" },
-    characters: [{ name: "Aoi" }, { name: "Honda" }],
-    props: [{ name: "Layout stack" }, { name: "Desk" }, { name: "Coffee cup" }],
+    set: ent("Musashino Animation — production floor"),
+    characters: [ent("Aoi"), ent("Honda")],
+    props: [ent("Layout stack"), ent("Desk"), ent("Coffee cup")],
     action: {
       description: "Aoi delivers the layouts with minutes to spare.",
     },
@@ -78,7 +88,13 @@ export const sampleScenes: Scene[] = [
         }),
         seg("She slumps into a chair, exhales", 2, { se: "Chair creak" }),
       ),
-      cut(seg("Slow pan across the production floor", 4, { se: "Studio ambience" })),
+      cut({
+        picture: { kind: "sceneShot", sceneShot: "/sample-world.json" },
+        action: { description: "Slow pan across the production floor" },
+        dialogue: { speaker: "", text: "" },
+        soundEffect: { name: "Studio ambience", assetPath: "" },
+        duration: 4,
+      }),
     ],
   },
 ];
