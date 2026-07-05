@@ -239,16 +239,23 @@ export default function Storyboard({ nav }: { nav: ReactNode }) {
     });
   };
 
-  const hasLocation = Object.values(project.ontology).some(
-    (entity) => entity.kind === "location",
-  );
-
   const addScene = () =>
     update((p) => {
-      const location = Object.values(p.ontology).find(
+      let location = Object.values(p.ontology).find(
         (entity) => entity.kind === "location",
       );
-      if (!location) return;
+      if (!location) {
+        let n = 1;
+        while (p.ontology[`location-${n}`]) n++;
+        location = {
+          kind: "location",
+          id: `location-${n}`,
+          name: "Untitled location",
+          description: "",
+          resources: [],
+        };
+        p.ontology[location.id] = location;
+      }
       p.storyboard.push({
         set: structuredClone(location),
         characters: [],
@@ -379,12 +386,7 @@ export default function Storyboard({ nav }: { nav: ReactNode }) {
               ? `GENERATE ${selectedDuration.toFixed(1)}s`
               : "GENERATE"}
           </button>
-          <button
-            className="save-btn"
-            disabled={!hasLocation}
-            title={hasLocation ? undefined : "Create a location entity first"}
-            onClick={addScene}
-          >
+          <button className="save-btn" onClick={addScene}>
             + SCENE
           </button>
           <p className="mast-total">
