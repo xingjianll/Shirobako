@@ -1,17 +1,28 @@
 import type { ReactNode } from "react";
-import { ENTITY_TAG, type RichText as RichTextValue } from "../../domain";
-import { useProject } from "../../project-context";
+import {
+  ENTITY_TAG,
+  type Entity,
+  type EntityId,
+  type RichText as RichTextValue,
+} from "../../domain";
 import "./RichText.css";
 
-export default function RichText({ text }: { text: RichTextValue }) {
-  const { project } = useProject();
+export type Ontology = Record<EntityId, Entity>;
+
+export default function RichText({
+  text,
+  ontology,
+}: {
+  text: RichTextValue;
+  ontology: Ontology;
+}) {
   const parts: ReactNode[] = [];
   let last = 0;
   let key = 0;
   for (const match of text.matchAll(ENTITY_TAG)) {
     const index = match.index ?? 0;
     if (index > last) parts.push(text.slice(last, index));
-    const entity = project.ontology[match[1]];
+    const entity = ontology[match[1]];
     parts.push(
       <span key={key++} className="entity-ref">
         「{entity?.name ?? match[1]}」

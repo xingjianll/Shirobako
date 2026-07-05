@@ -262,6 +262,16 @@ tr:first-child .scene-no {
   letter-spacing: 0.01em;
 }
 
+.slate-preview {
+  margin: -6px 0 14px;
+  border: var(--hairline);
+}
+
+.slate-preview img {
+  display: block;
+  width: 100%;
+}
+
 .meta {
   display: grid;
   gap: 10px;
@@ -434,4 +444,23 @@ tr:first-child .scene-no {
   box-shadow:
     0 calc(-1 * var(--hairline-w)) 0 var(--rule),
     inset 0 0 0 1px var(--accent);
+}
+
+.dur-edit {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: inherit;
+  color: var(--accent);
+  text-align: center;
+  appearance: textfield;
+}
+
+.dur-edit::-webkit-outer-spin-button,
+.dur-edit::-webkit-inner-spin-button {
+  -webkit-appearance: none;
 }

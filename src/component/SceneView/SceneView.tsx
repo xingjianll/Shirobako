@@ -1,18 +1,27 @@
 import { useEffect } from "react";
-import { emptyCut, type Entity } from "../../domain";
-import { useProject } from "../../project-context";
+import { api } from "../../api";
+import {
+  emptyCut,
+  type Entity,
+  type EntityId,
+  type Scene,
+} from "../../domain";
+import type { Ontology } from "../RichText/RichText";
 import "./SceneView.css";
 
 export default function SceneView({
   sceneIndex,
+  scene,
+  ontology,
+  onChanged,
   onClose,
 }: {
   sceneIndex: number;
+  scene: Scene;
+  ontology: Ontology;
+  onChanged: () => void;
   onClose: () => void;
 }) {
-  const { project, update } = useProject();
-  const scene = project.storyboard[sceneIndex];
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -21,36 +30,35 @@ export default function SceneView({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  if (!scene) return null;
-
-  const entities = Object.values(project.ontology);
+  const entities = Object.values(ontology);
   const locations = entities.filter((entity) => entity.kind === "location");
   const byKind = (kind: Entity["kind"]) =>
     entities.filter((entity) => entity.kind === kind);
 
+  const commit = async (mutate: (scene: Scene) => void) => {
+    const next = structuredClone(scene);
+    mutate(next);
+    await api.updateScene(sceneIndex, next);
+    onChanged();
+  };
+
   const listEditor = (
     label: string,
     kind: Entity["kind"],
-    list: Entity[],
-    mutateList: (scene: (typeof project.storyboard)[number]) => Entity[],
+    list: EntityId[],
+    pickList: (scene: Scene) => EntityId[],
   ) => {
-    const options = byKind(kind).filter(
-      (entity) => !list.some((present) => present.id === entity.id),
-    );
+    const options = byKind(kind).filter((entity) => !list.includes(entity.id));
     return (
       <div className="scene-field">
         <p className="scene-label">{label}</p>
         <div className="scene-chips">
-          {list.map((entity, index) => (
-            <span key={entity.id} className="scene-chip">
-              {entity.name}
+          {list.map((id, index) => (
+            <span key={id} className="scene-chip">
+              {ontology[id]?.name ?? id}
               <button
                 className="scene-chip-remove"
-                onClick={() =>
-                  update((p) => {
-                    mutateList(p.storyboard[sceneIndex]).splice(index, 1);
-                  })
-                }
+                onClick={() => commit((s) => pickList(s).splice(index, 1))}
               >
                 ×
               </button>
@@ -62,14 +70,7 @@ export default function SceneView({
               value=""
               onChange={(e) => {
                 const id = e.target.value;
-                if (!id) return;
-                update((p) => {
-                  const entity = p.ontology[id];
-                  if (entity)
-                    mutateList(p.storyboard[sceneIndex]).push(
-                      structuredClone(entity),
-                    );
-                });
+                if (id) commit((s) => pickList(s).push(id));
               }}
             >
               <option value="">+ add</option>
@@ -101,13 +102,10 @@ export default function SceneView({
           <p className="scene-label">SET</p>
           <select
             className="scene-select"
-            value={scene.set?.id ?? ""}
+            value={scene.set ?? ""}
             onChange={(e) =>
-              update((p) => {
-                const entity = p.ontology[e.target.value];
-                p.storyboard[sceneIndex].set = entity
-                  ? structuredClone(entity)
-                  : null;
+              commit((s) => {
+                s.set = e.target.value || null;
               })
             }
           >
@@ -128,22 +126,26 @@ export default function SceneView({
           <div className="scene-dialogue">
             <input
               className="scene-input scene-speaker"
-              value={scene.dialogue.speaker}
+              key={`speaker-${scene.dialogue.speaker}`}
+              defaultValue={scene.dialogue.speaker}
               placeholder="speaker"
-              onChange={(e) =>
-                update((p) => {
-                  p.storyboard[sceneIndex].dialogue.speaker = e.target.value;
-                })
-              }
+              onBlur={(e) => {
+                if (e.target.value !== scene.dialogue.speaker)
+                  commit((s) => {
+                    s.dialogue.speaker = e.target.value;
+                  });
+              }}
             />
             <textarea
               className="scene-input"
-              value={scene.dialogue.text}
-              onChange={(e) =>
-                update((p) => {
-                  p.storyboard[sceneIndex].dialogue.text = e.target.value;
-                })
-              }
+              key={`text-${scene.dialogue.text}`}
+              defaultValue={scene.dialogue.text}
+              onBlur={(e) => {
+                if (e.target.value !== scene.dialogue.text)
+                  commit((s) => {
+                    s.dialogue.text = e.target.value;
+                  });
+              }}
             />
           </div>
         </div>
@@ -152,11 +154,10 @@ export default function SceneView({
           <p className="scene-label">CUTS</p>
           <button
             className="save-btn"
-            onClick={() =>
-              update((p) => {
-                p.storyboard[sceneIndex].cuts.push(emptyCut());
-              })
-            }
+            onClick={async () => {
+              await api.createCut(sceneIndex, emptyCut());
+              onChanged();
+            }}
           >
             + CUT
           </button>
@@ -166,12 +167,14 @@ export default function SceneView({
           <p className="scene-label">ACTION</p>
           <textarea
             className="scene-input"
-            value={scene.action.description}
-            onChange={(e) =>
-              update((p) => {
-                p.storyboard[sceneIndex].action.description = e.target.value;
-              })
-            }
+            key={`action-${scene.action.description}`}
+            defaultValue={scene.action.description}
+            onBlur={(e) => {
+              if (e.target.value !== scene.action.description)
+                commit((s) => {
+                  s.action.description = e.target.value;
+                });
+            }}
           />
         </div>
       </div>

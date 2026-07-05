@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { cutsDuration, ENTITY_TAG, type Cut, type Entity } from "../../domain";
-import { entityPreview } from "../../preview";
-import { useProject } from "../../project-context";
+import { api } from "../../api";
+import {
+  cutsDuration,
+  ENTITY_TAG,
+  type Cut,
+  type Entity,
+  type Scene,
+} from "../../domain";
+import { entityPreview, type ResourceMap } from "../../preview";
+import type { Ontology } from "../RichText/RichText";
 import "./GenerateView.css";
 
 export type CutRef = { sceneIndex: number; cutIndex: number };
@@ -27,18 +34,25 @@ const collectEntityIds = (cut: Cut): string[] => {
 
 export default function GenerateView({
   selection,
+  scenes,
+  ontology,
+  resources,
+  dir,
   onClose,
 }: {
   selection: CutRef[];
+  scenes: Scene[];
+  ontology: Ontology;
+  resources: ResourceMap;
+  dir: string;
   onClose: () => void;
 }) {
-  const { project, update } = useProject();
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const cuts = selection
-    .map((ref) => project.storyboard[ref.sceneIndex]?.cuts[ref.cutIndex])
+    .map((ref) => scenes[ref.sceneIndex]?.cuts[ref.cutIndex])
     .filter((cut): cut is Cut => cut !== undefined);
   const totalDuration = cutsDuration(cuts);
 
@@ -49,12 +63,12 @@ export default function GenerateView({
       for (const id of collectEntityIds(cut)) {
         if (seen.has(id)) continue;
         seen.add(id);
-        const entity = project.ontology[id];
+        const entity = ontology[id];
         if (entity) entities.push(entity);
       }
     }
     return entities;
-  }, [project, selection]);
+  }, [scenes, selection, ontology]);
 
   const prompt = useMemo(() => {
     const body = {
@@ -76,11 +90,10 @@ export default function GenerateView({
     return JSON.stringify(body, null, 2);
   }, [cuts, closure]);
 
-  const handle = useProject();
   useEffect(() => {
     let alive = true;
     closure.forEach((entity) => {
-      entityPreview(handle, entity)
+      entityPreview(dir, resources, entity)
         .preview()
         .then((url) => {
           if (alive && url)
@@ -91,7 +104,7 @@ export default function GenerateView({
     return () => {
       alive = false;
     };
-  }, [closure]);
+  }, [closure, dir, resources]);
 
   const generate = async () => {
     setBusy(true);
@@ -105,17 +118,14 @@ export default function GenerateView({
         images,
         duration: Math.min(15, Math.max(3, Math.round(totalDuration))),
       });
-      const id = `t${Date.now()}`;
-      update((p) => {
-        p.tasks[id] = {
-          id,
-          generationId,
-          status: "submitted",
-          prompt,
-          entities: closure.map((entity) => entity.id),
-          videoUrl: "",
-          createdAt: new Date().toISOString(),
-        };
+      await api.createTask({
+        id: `t${Date.now()}`,
+        generationId,
+        status: "submitted",
+        prompt,
+        entities: closure.map((entity) => entity.id),
+        videoUrl: "",
+        createdAt: new Date().toISOString(),
       });
       onClose();
     } catch (e) {

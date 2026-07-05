@@ -1,12 +1,12 @@
 import type { Action } from "./action";
 import type { Cut } from "./cut";
 import type { Dialogue } from "./dialogue";
-import type { Entity } from "./entity";
+import type { EntityId } from "./entity";
 
 export type Scene = {
-  set: Entity | null;
-  characters: Entity[];
-  props: Entity[];
+  set: EntityId | null;
+  characters: EntityId[];
+  props: EntityId[];
   dialogue: Dialogue;
   action: Action;
   cuts: Cut[];

@@ -1,11 +1,25 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import type { Entity, Resource } from "./domain";
+import { convertFileSrc } from "@tauri-apps/api/core";
+import type { Entity, Resource, ResourceId } from "./domain";
 import { packRects } from "./pack";
-import { resourceUrl, type ProjectHandle } from "./project-context";
 
 export type Preview = {
   preview: () => Promise<string>;
+};
+
+export type ResourceMap = Record<ResourceId, Resource>;
+
+export const resourceUrl = (
+  dir: string,
+  resources: ResourceMap,
+  id: ResourceId,
+): string => {
+  const resource = resources[id];
+  if (!resource) return "";
+  return resource.path.startsWith("resources/")
+    ? convertFileSrc(`${dir}/${resource.path}`)
+    : resource.path;
 };
 
 const SHOT_WIDTH = 1280;
@@ -103,26 +117,30 @@ const loadImage = (src: string): Promise<HTMLImageElement | null> =>
   });
 
 export const resourcePreview = (
-  handle: ProjectHandle,
+  dir: string,
+  resources: ResourceMap,
   resource: Resource,
 ): Preview => ({
   preview: async () => {
-    const url = resourceUrl(handle, resource.id);
+    const url = resourceUrl(dir, resources, resource.id);
     if (!url) return "";
     return isWorld(resource.path) ? renderShot(url) : url;
   },
 });
 
 export const entityPreview = (
-  handle: ProjectHandle,
+  dir: string,
+  resources: ResourceMap,
   entity: Entity,
 ): Preview => ({
   preview: async () => {
-    const resources = entity.resources
-      .map((id) => handle.project.resources[id])
+    const linked = entity.resources
+      .map((id) => resources[id])
       .filter((resource) => resource !== undefined);
     const urls = await Promise.all(
-      resources.map((resource) => resourcePreview(handle, resource).preview()),
+      linked.map((resource) =>
+        resourcePreview(dir, resources, resource).preview(),
+      ),
     );
     const images = (
       await Promise.all(urls.filter(Boolean).map(loadImage))

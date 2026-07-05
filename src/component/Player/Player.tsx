@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Scene, Segment } from "../../domain";
+import type { ResourceMap } from "../../preview";
 import "./Player.css";
 import PictureView from "../PictureView/PictureView";
-import RichText from "../RichText/RichText";
+import RichText, { type Ontology } from "../RichText/RichText";
 
 export type PlaylistItem = {
   segment: Segment;
@@ -26,10 +27,16 @@ export const buildPlaylist = (scenes: Scene[]): PlaylistItem[] => {
 export default function Player({
   playlist,
   initialIndex,
+  dir,
+  resources,
+  ontology,
   onClose,
 }: {
   playlist: PlaylistItem[];
   initialIndex: number;
+  dir: string;
+  resources: ResourceMap;
+  ontology: Ontology;
   onClose: () => void;
 }) {
   const [index, setIndex] = useState(initialIndex);
@@ -73,12 +80,16 @@ export default function Player({
       <div className="player-box" onClick={(e) => e.stopPropagation()}>
         <div className="player-stage">
           <div className="stage-card">
-            <PictureView picture={segment.picture} />
+            <PictureView
+              picture={segment.picture}
+              dir={dir}
+              resources={resources}
+            />
           </div>
           <div className="stage-chip">CUT {cutNo}</div>
           {segment.dialogue.text ? (
             <div className="stage-dialogue">
-              <RichText text={segment.dialogue.text} />
+              <RichText text={segment.dialogue.text} ontology={ontology} />
             </div>
           ) : null}
         </div>

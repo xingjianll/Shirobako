@@ -12,13 +12,13 @@ const PAGES: [Page, string][] = [
 export default function Nav({
   page,
   onNavigate,
-  dirty,
-  onSave,
+  onUndo,
+  onRedo,
 }: {
   page: Page;
   onNavigate: (page: Page) => void;
-  dirty: boolean;
-  onSave: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
 }) {
   return (
     <nav className="page-nav">
@@ -31,8 +31,11 @@ export default function Nav({
           {label}
         </button>
       ))}
-      <button className="save-btn" disabled={!dirty} onClick={onSave}>
-        SAVE
+      <button className="save-btn" onClick={onUndo}>
+        ↩ UNDO
+      </button>
+      <button className="save-btn" onClick={onRedo}>
+        ↪ REDO
       </button>
     </nav>
   );

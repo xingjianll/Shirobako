@@ -1,7 +1,12 @@
-import { useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { TaskStatus } from "../../domain";
-import { useProject } from "../../project-context";
+import { api } from "../../api";
+import type { Task, TaskId, TaskStatus } from "../../domain";
 import Tap from "../Tap/Tap";
 import "../Storyboard/Storyboard.css";
 import "./Tasks.css";
@@ -21,27 +26,42 @@ const mapStatus = (remote: string): TaskStatus => {
   }
 };
 
-export default function Tasks({ nav }: { nav: ReactNode }) {
-  const { project, update } = useProject();
+export default function Tasks({
+  version,
+  nav,
+}: {
+  version: number;
+  nav: ReactNode;
+}) {
+  const [taskMap, setTaskMap] = useState<Record<TaskId, Task>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const tasks = Object.values(project.tasks).sort((a, b) =>
+
+  const load = useCallback(async () => {
+    setTaskMap(await api.getTasks());
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load, version]);
+
+  const tasks = Object.values(taskMap).sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
 
-  const check = async (taskId: string, generationId: string) => {
+  const check = async (task: Task) => {
     try {
       const result = await invoke<GenerationStatus>("query_generation", {
-        generationId,
+        generationId: task.generationId,
       });
-      update((p) => {
-        const task = p.tasks[taskId];
-        if (!task) return;
-        task.status = mapStatus(result.status);
-        if (result.videoUrl) task.videoUrl = result.videoUrl;
+      await api.updateTask({
+        ...task,
+        status: mapStatus(result.status),
+        videoUrl: result.videoUrl ?? task.videoUrl,
       });
-      setErrors((prev) => ({ ...prev, [taskId]: "" }));
+      setErrors((prev) => ({ ...prev, [task.id]: "" }));
+      await load();
     } catch (e) {
-      setErrors((prev) => ({ ...prev, [taskId]: String(e) }));
+      setErrors((prev) => ({ ...prev, [task.id]: String(e) }));
     }
   };
 
@@ -66,10 +86,7 @@ export default function Tasks({ nav }: { nav: ReactNode }) {
               <span className="task-date">
                 {task.createdAt.replace("T", " ").slice(0, 19)}
               </span>
-              <button
-                className="save-btn"
-                onClick={() => check(task.id, task.generationId)}
-              >
+              <button className="save-btn" onClick={() => check(task)}>
                 CHECK
               </button>
             </header>

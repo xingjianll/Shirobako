@@ -1,8 +1,17 @@
-import { useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { api } from "../../api";
 import type { Entity, EntityId } from "../../domain";
-import { useProject } from "../../project-context";
+import type { ResourceMap } from "../../preview";
 import { uploadResource } from "../../upload";
+import type { Ontology as OntologyMap } from "../RichText/RichText";
 import ResourceCard from "../ResourceCard/ResourceCard";
+import RichText from "../RichText/RichText";
 import Tap from "../Tap/Tap";
 import "../Storyboard/Storyboard.css";
 import "./Ontology.css";
@@ -19,49 +28,71 @@ const newEntityId = (kind: Entity["kind"], existing: EntityId[]): EntityId => {
   return `${kind}-${n}`;
 };
 
-export default function Ontology({ nav }: { nav: ReactNode }) {
-  const { project, update } = useProject();
-  const entities = Object.values(project.ontology);
-  const [selectedId, setSelectedId] = useState<EntityId | null>(
-    entities[0]?.id ?? null,
-  );
+export default function Ontology({
+  dir,
+  version,
+  nav,
+}: {
+  dir: string;
+  version: number;
+  nav: ReactNode;
+}) {
+  const [ontology, setOntology] = useState<OntologyMap>({});
+  const [resources, setResources] = useState<ResourceMap>({});
+  const [selectedId, setSelectedId] = useState<EntityId | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
 
-  const selected = entities.find((entity) => entity.id === selectedId) ?? null;
+  const load = useCallback(async () => {
+    const [entities, resourceMap] = await Promise.all([
+      api.getOntology(),
+      api.getResources(),
+    ]);
+    setOntology(entities);
+    setResources(resourceMap);
+    setSelectedId((prev) =>
+      prev && entities[prev] ? prev : (Object.keys(entities)[0] ?? null),
+    );
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load, version]);
+
+  const entities = Object.values(ontology);
+  const selected = selectedId ? (ontology[selectedId] ?? null) : null;
   const kindMeta = selected
     ? KINDS.find(([kind]) => kind === selected.kind)
     : null;
   const linked = selected
     ? selected.resources
-        .map((id) => project.resources[id])
+        .map((id) => resources[id])
         .filter((resource) => resource !== undefined)
     : [];
 
-  const addEntity = (kind: Entity["kind"]) => {
+  const addEntity = async (kind: Entity["kind"]) => {
     const id = newEntityId(
       kind,
       entities.map((entity) => entity.id),
     );
-    update((p) => {
-      p.ontology[id] = {
-        kind,
-        id,
-        name: "Untitled",
-        description: "",
-        resources: [],
-      };
+    await api.createEntity({
+      kind,
+      id,
+      name: "Untitled",
+      description: "",
+      resources: [],
     });
+    await load();
     setSelectedId(id);
   };
 
   const uploadToEntity = async (file: File) => {
     if (!selected) return;
-    const id = selected.id;
     const resource = await uploadResource(file);
-    update((p) => {
-      p.resources[resource.id] = resource;
-      p.ontology[id]?.resources.push(resource.id);
+    await api.updateEntity({
+      ...selected,
+      resources: [...selected.resources, resource.id],
     });
+    await load();
   };
 
   return (
@@ -107,27 +138,40 @@ export default function Ontology({ nav }: { nav: ReactNode }) {
               <header className="entity-title">
                 <input
                   className="entity-name-input"
-                  value={selected.name}
-                  onChange={(e) =>
-                    update((p) => {
-                      const entity = p.ontology[selected.id];
-                      if (entity) entity.name = e.target.value;
-                    })
-                  }
+                  key={`${selected.id}-name-${selected.name}`}
+                  defaultValue={selected.name}
+                  onBlur={async (e) => {
+                    if (e.target.value !== selected.name) {
+                      await api.updateEntity({
+                        ...selected,
+                        name: e.target.value,
+                      });
+                      await load();
+                    }
+                  }}
                 />
                 <span className="entity-id">{selected.id}</span>
               </header>
               <textarea
                 className="entity-desc-input"
-                value={selected.description}
+                key={`${selected.id}-desc-${selected.description}`}
+                defaultValue={selected.description}
                 placeholder="Description — reference entities with [/id/]"
-                onChange={(e) =>
-                  update((p) => {
-                    const entity = p.ontology[selected.id];
-                    if (entity) entity.description = e.target.value;
-                  })
-                }
+                onBlur={async (e) => {
+                  if (e.target.value !== selected.description) {
+                    await api.updateEntity({
+                      ...selected,
+                      description: e.target.value,
+                    });
+                    await load();
+                  }
+                }}
               />
+              {selected.description ? (
+                <p className="entity-desc-view">
+                  <RichText text={selected.description} ontology={ontology} />
+                </p>
+              ) : null}
               <h3 className="entity-res-head">
                 RESOURCES
                 <button
@@ -150,7 +194,13 @@ export default function Ontology({ nav }: { nav: ReactNode }) {
               {linked.length > 0 ? (
                 <div className="entity-res-grid">
                   {linked.map((resource) => (
-                    <ResourceCard key={resource.id} resource={resource} />
+                    <ResourceCard
+                      key={resource.id}
+                      resource={resource}
+                      dir={dir}
+                      resources={resources}
+                      onChanged={load}
+                    />
                   ))}
                 </div>
               ) : (

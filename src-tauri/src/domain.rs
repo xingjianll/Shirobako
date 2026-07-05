@@ -96,9 +96,9 @@ pub enum Entity {
 #[serde(rename_all = "camelCase")]
 pub struct Scene {
     #[serde(default)]
-    pub set: Option<Entity>,
-    pub characters: Vec<Entity>,
-    pub props: Vec<Entity>,
+    pub set: Option<EntityId>,
+    pub characters: Vec<EntityId>,
+    pub props: Vec<EntityId>,
     pub dialogue: Dialogue,
     pub action: Action,
     pub cuts: Vec<Cut>,

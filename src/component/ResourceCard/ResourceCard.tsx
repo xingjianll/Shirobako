@@ -1,12 +1,22 @@
 import type { Resource } from "../../domain";
-import { useProject } from "../../project-context";
+import { api } from "../../api";
+import type { ResourceMap } from "../../preview";
 import PictureView from "../PictureView/PictureView";
 import "./ResourceCard.css";
 
 const isWorld = (path: string) => /\.(json|glb|gltf)$/.test(path);
 
-export default function ResourceCard({ resource }: { resource: Resource }) {
-  const { update } = useProject();
+export default function ResourceCard({
+  resource,
+  dir,
+  resources,
+  onChanged,
+}: {
+  resource: Resource;
+  dir: string;
+  resources: ResourceMap;
+  onChanged: () => void;
+}) {
   return (
     <article className="resource-card">
       <div className="resource-thumb">
@@ -16,20 +26,23 @@ export default function ResourceCard({ resource }: { resource: Resource }) {
               ? { kind: "sceneShot", sceneShot: resource.id }
               : { kind: "image", image: resource.id }
           }
+          dir={dir}
+          resources={resources}
         />
       </div>
       <p className="resource-id">{resource.id}</p>
       <p className="resource-path">{resource.path}</p>
       <input
         className="resource-caption"
-        value={resource.caption}
+        key={`${resource.id}-${resource.caption}`}
+        defaultValue={resource.caption}
         placeholder="caption"
-        onChange={(e) =>
-          update((p) => {
-            const target = p.resources[resource.id];
-            if (target) target.caption = e.target.value;
-          })
-        }
+        onBlur={async (e) => {
+          const caption = e.target.value;
+          if (caption === resource.caption) return;
+          await api.updateResource({ ...resource, caption });
+          onChanged();
+        }}
       />
     </article>
   );
