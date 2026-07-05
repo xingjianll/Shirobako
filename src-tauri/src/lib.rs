@@ -3,6 +3,7 @@ use std::sync::Mutex;
 use tauri::Manager;
 
 pub mod domain;
+pub mod generation;
 pub mod state;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -17,7 +18,9 @@ pub fn run() {
             state::list_projects,
             state::open_project,
             state::save_project,
-            state::upload_resource
+            state::upload_resource,
+            generation::submit_generation,
+            generation::query_generation
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

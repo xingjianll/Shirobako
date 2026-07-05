@@ -1,11 +1,12 @@
 import "./Nav.css";
 
-export type Page = "storyboard" | "ontology" | "resources";
+export type Page = "storyboard" | "ontology" | "resources" | "tasks";
 
 const PAGES: [Page, string][] = [
   ["storyboard", "STORYBOARD"],
   ["ontology", "ONTOLOGY"],
   ["resources", "RESOURCES"],
+  ["tasks", "TASKS"],
 ];
 
 export default function Nav({

@@ -424,3 +424,14 @@ tr:first-child .scene-no {
   align-items: center;
   gap: 16px;
 }
+
+.board .cut-no {
+  cursor: pointer;
+}
+
+.board .cut-selected .cd-box {
+  background: var(--wash);
+  box-shadow:
+    0 calc(-1 * var(--hairline-w)) 0 var(--rule),
+    inset 0 0 0 1px var(--accent);
+}

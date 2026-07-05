@@ -5,6 +5,7 @@ import Ontology from "./component/Ontology/Ontology";
 import ProjectSelect from "./component/ProjectSelect/ProjectSelect";
 import Resources from "./component/Resources/Resources";
 import Storyboard from "./component/Storyboard/Storyboard";
+import Tasks from "./component/Tasks/Tasks";
 import type { Project } from "./domain";
 import { ProjectContext, type ProjectHandle } from "./project-context";
 
@@ -53,8 +54,10 @@ function App() {
       <Storyboard nav={nav} />
     ) : page === "ontology" ? (
       <Ontology nav={nav} />
-    ) : (
+    ) : page === "resources" ? (
       <Resources nav={nav} />
+    ) : (
+      <Tasks nav={nav} />
     );
 
   return (

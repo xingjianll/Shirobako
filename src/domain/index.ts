@@ -10,4 +10,5 @@ export * from "./resource";
 export * from "./rich-text";
 export * from "./scene";
 export * from "./segment";
+export * from "./task";
 export * from "./sound-effect";

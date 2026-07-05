@@ -14,6 +14,7 @@ import Player, { buildPlaylist } from "../Player/Player";
 import PictureView from "../PictureView/PictureView";
 import RichText from "../RichText/RichText";
 import SceneView from "../SceneView/SceneView";
+import GenerateView, { type CutRef } from "../GenerateView/GenerateView";
 import Tap from "../Tap/Tap";
 import "./Storyboard.css";
 
@@ -160,6 +161,28 @@ export default function Storyboard({ nav }: { nav: ReactNode }) {
   const [playerIndex, setPlayerIndex] = useState<number | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [sceneView, setSceneView] = useState<number | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [genOpen, setGenOpen] = useState(false);
+
+  const toggleCut = (key: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  const selectedRefs: CutRef[] = [...selected]
+    .map((key) => {
+      const [sceneIndex, cutIndex] = key.split(":").map(Number);
+      return { sceneIndex, cutIndex };
+    })
+    .filter((ref) => scenes[ref.sceneIndex]?.cuts[ref.cutIndex]);
+  const selectedDuration = selectedRefs.reduce(
+    (total, ref) =>
+      total + cutsDuration([scenes[ref.sceneIndex].cuts[ref.cutIndex]]),
+    0,
+  );
 
   const editableCell = (
     sceneIndex: number,
@@ -273,8 +296,15 @@ export default function Storyboard({ nav }: { nav: ReactNode }) {
             ) : null}
             {segmentIndex === 0 ? (
               <td
-                className={"cd cut-no" + (isLastCut ? " scene-end" : "")}
+                className={
+                  "cd cut-no" +
+                  (isLastCut ? " scene-end" : "") +
+                  (selected.has(`${sceneIndex}:${cutIndex}`)
+                    ? " cut-selected"
+                    : "")
+                }
                 rowSpan={cut.segments.length}
+                onClick={() => toggleCut(`${sceneIndex}:${cutIndex}`)}
               >
                 <div className="cd-box">{cutNo}</div>
               </td>
@@ -337,6 +367,20 @@ export default function Storyboard({ nav }: { nav: ReactNode }) {
         <div className="mast-right">
           <button
             className="save-btn"
+            disabled={selected.size === 0 || selectedDuration >= 15}
+            title={
+              selectedDuration >= 15
+                ? "Selected cuts must total under 15 seconds"
+                : undefined
+            }
+            onClick={() => setGenOpen(true)}
+          >
+            {selected.size > 0
+              ? `GENERATE ${selectedDuration.toFixed(1)}s`
+              : "GENERATE"}
+          </button>
+          <button
+            className="save-btn"
             disabled={!hasLocation}
             title={hasLocation ? undefined : "Create a location entity first"}
             onClick={addScene}
@@ -360,6 +404,13 @@ export default function Storyboard({ nav }: { nav: ReactNode }) {
 
       {sceneView !== null ? (
         <SceneView sceneIndex={sceneView} onClose={() => setSceneView(null)} />
+      ) : null}
+
+      {genOpen ? (
+        <GenerateView
+          selection={selectedRefs}
+          onClose={() => setGenOpen(false)}
+        />
       ) : null}
     </main>
   );

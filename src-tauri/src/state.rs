@@ -68,7 +68,8 @@ fn save_part<T: Serialize>(dir: &PathBuf, name: &str, value: &T) -> Result<(), S
 fn save_all(dir: &PathBuf, project: &Project) -> Result<(), String> {
     save_part(dir, "storyboard", &project.storyboard)?;
     save_part(dir, "ontology", &project.ontology)?;
-    save_part(dir, "resource", &project.resources)
+    save_part(dir, "resource", &project.resources)?;
+    save_part(dir, "task", &project.tasks)
 }
 
 #[tauri::command]
@@ -101,6 +102,7 @@ pub fn open_project(
         storyboard: load_part(&dir, "storyboard")?,
         ontology: load_part(&dir, "ontology")?,
         resources: load_part(&dir, "resource")?,
+        tasks: load_part(&dir, "task")?,
     };
     *state.0.lock().unwrap() = Some(name.clone());
     Ok(OpenedProject {
