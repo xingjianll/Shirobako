@@ -10,11 +10,11 @@ type GenerationStatus = { status: string; videoUrl: string | null };
 
 const mapStatus = (remote: string): TaskStatus => {
   switch (remote) {
-    case "COMPLETED":
+    case "succeeded":
       return "completed";
-    case "IN_PROGRESS":
+    case "running":
       return "running";
-    case "IN_QUEUE":
+    case "queued":
       return "submitted";
     default:
       return "failed";

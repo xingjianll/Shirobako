@@ -1,27 +1,17 @@
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 
-const DEFAULT_MODEL: &str = "fal-ai/bytedance/seedance-2.0";
+const TASKS_URL: &str = "https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks";
+const DEFAULT_MODEL: &str = "dreamina-seedance-2-0-260128";
 
 fn model() -> String {
     std::env::var("SEEDANCE_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.to_string())
 }
 
 fn auth() -> Result<String, String> {
-    let key = std::env::var("FAL_KEY")
-        .map_err(|_| "FAL_KEY environment variable is not set".to_string())?;
-    Ok(format!("Key {key}"))
-}
-
-#[derive(Serialize)]
-struct SubmitBody {
-    prompt: String,
-    image_urls: Vec<String>,
-}
-
-#[derive(Deserialize)]
-struct SubmitResponse {
-    request_id: String,
+    let key = std::env::var("ARK_API_KEY")
+        .map_err(|_| "ARK_API_KEY environment variable is not set".to_string())?;
+    Ok(format!("Bearer {key}"))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -35,15 +25,30 @@ pub struct GenerationStatus {
 pub async fn submit_generation(
     prompt: String,
     images: Vec<String>,
+    duration: u32,
 ) -> Result<String, String> {
+    let mut content = vec![json!({ "type": "text", "text": prompt })];
+    for url in images {
+        content.push(json!({
+            "type": "image_url",
+            "image_url": { "url": url },
+            "role": "reference_image"
+        }));
+    }
+    let body = json!({
+        "model": model(),
+        "content": content,
+        "ratio": "16:9",
+        "resolution": "720p",
+        "duration": duration,
+        "generate_audio": true
+    });
+
     let client = reqwest::Client::new();
     let response = client
-        .post(format!("https://queue.fal.run/{}", model()))
+        .post(TASKS_URL)
         .header("Authorization", auth()?)
-        .json(&SubmitBody {
-            prompt,
-            image_urls: images,
-        })
+        .json(&body)
         .send()
         .await
         .map_err(|e| e.to_string())?;
@@ -52,53 +57,41 @@ pub async fn submit_generation(
     if !status.is_success() {
         return Err(format!("{status}: {text}"));
     }
-    let parsed: SubmitResponse =
-        serde_json::from_str(&text).map_err(|e| format!("{e}: {text}"))?;
-    Ok(parsed.request_id)
+    let value: Value = serde_json::from_str(&text).map_err(|e| format!("{e}: {text}"))?;
+    value
+        .get("id")
+        .and_then(|id| id.as_str())
+        .map(|id| id.to_string())
+        .ok_or(format!("no task id in response: {text}"))
 }
 
 #[tauri::command]
 pub async fn query_generation(generation_id: String) -> Result<GenerationStatus, String> {
     let client = reqwest::Client::new();
-    let base = format!(
-        "https://queue.fal.run/{}/requests/{}",
-        model(),
-        generation_id
-    );
-    let authorization = auth()?;
     let response = client
-        .get(format!("{base}/status"))
-        .header("Authorization", &authorization)
+        .get(format!("{TASKS_URL}/{generation_id}"))
+        .header("Authorization", auth()?)
         .send()
         .await
         .map_err(|e| e.to_string())?;
+    let status = response.status();
     let text = response.text().await.map_err(|e| e.to_string())?;
+    if !status.is_success() {
+        return Err(format!("{status}: {text}"));
+    }
     let value: Value = serde_json::from_str(&text).map_err(|e| format!("{e}: {text}"))?;
-    let status = value
+    let task_status = value
         .get("status")
         .and_then(|s| s.as_str())
-        .unwrap_or("UNKNOWN")
+        .unwrap_or("unknown")
         .to_string();
-
-    if status != "COMPLETED" {
-        return Ok(GenerationStatus {
-            status,
-            video_url: None,
-        });
-    }
-
-    let result = client
-        .get(&base)
-        .header("Authorization", &authorization)
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-    let body = result.text().await.map_err(|e| e.to_string())?;
-    let output: Value = serde_json::from_str(&body).map_err(|e| format!("{e}: {body}"))?;
-    let video_url = output
-        .get("video")
-        .and_then(|v| v.get("url"))
+    let video_url = value
+        .get("content")
+        .and_then(|c| c.get("video_url"))
         .and_then(|u| u.as_str())
         .map(|u| u.to_string());
-    Ok(GenerationStatus { status, video_url })
+    Ok(GenerationStatus {
+        status: task_status,
+        video_url,
+    })
 }

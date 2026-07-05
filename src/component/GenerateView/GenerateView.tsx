@@ -103,6 +103,7 @@ export default function GenerateView({
       const generationId = await invoke<string>("submit_generation", {
         prompt,
         images,
+        duration: Math.min(15, Math.max(3, Math.round(totalDuration))),
       });
       const id = `t${Date.now()}`;
       update((p) => {
