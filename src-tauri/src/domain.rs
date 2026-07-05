@@ -11,6 +11,8 @@ pub type ResourceId = String;
 pub struct Resource {
     pub id: ResourceId,
     pub path: String,
+    #[serde(default)]
+    pub caption: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -142,5 +142,9 @@ pub fn upload_resource(
         .collect();
     let relative = format!("resources/{id}-{safe_name}");
     fs::write(dir.join(&relative), bytes).map_err(|e| e.to_string())?;
-    Ok(Resource { id, path: relative })
+    Ok(Resource {
+        id,
+        path: relative,
+        caption: String::new(),
+    })
 }
