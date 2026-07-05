@@ -90,6 +90,46 @@ pub fn list_projects(app: AppHandle) -> Result<Vec<String>, String> {
     Ok(names)
 }
 
+fn valid_name(name: &str) -> Result<(), String> {
+    if name.is_empty()
+        || !name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err("project names may only contain letters, digits, - and _".to_string());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn create_project(app: AppHandle, name: String) -> Result<(), String> {
+    valid_name(&name)?;
+    let dir = project_dir(&app, &name)?;
+    if dir.exists() {
+        return Err(format!("project {name} already exists"));
+    }
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn delete_project(
+    app: AppHandle,
+    state: tauri::State<AppState>,
+    name: String,
+) -> Result<(), String> {
+    valid_name(&name)?;
+    let dir = project_dir(&app, &name)?;
+    if !dir.exists() {
+        return Err(format!("project {name} does not exist"));
+    }
+    fs::remove_dir_all(&dir).map_err(|e| e.to_string())?;
+    let mut current = state.0.lock().unwrap();
+    if current.as_deref() == Some(name.as_str()) {
+        *current = None;
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn open_project(
     app: AppHandle,

@@ -16,6 +16,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             state::list_projects,
+            state::create_project,
+            state::delete_project,
             state::open_project,
             state::save_project,
             state::upload_resource,
