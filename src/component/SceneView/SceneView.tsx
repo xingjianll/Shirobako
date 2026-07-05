@@ -10,14 +10,14 @@ import type { Ontology } from "../RichText/RichText";
 import "./SceneView.css";
 
 export default function SceneView({
-  sceneIndex,
   scene,
+  sceneNumber,
   ontology,
   onChanged,
   onClose,
 }: {
-  sceneIndex: number;
   scene: Scene;
+  sceneNumber: number;
   ontology: Ontology;
   onChanged: () => void;
   onClose: () => void;
@@ -38,7 +38,7 @@ export default function SceneView({
   const commit = async (mutate: (scene: Scene) => void) => {
     const next = structuredClone(scene);
     mutate(next);
-    await api.updateScene(sceneIndex, next);
+    await api.updateScene(next);
     onChanged();
   };
 
@@ -91,7 +91,7 @@ export default function SceneView({
       <div className="scene-box" onClick={(e) => e.stopPropagation()}>
         <header className="scene-box-head">
           <p className="scene-box-no">
-            SCENE {String(sceneIndex + 1).padStart(2, "0")}
+            SCENE {String(sceneNumber).padStart(2, "0")}
           </p>
           <button className="play-btn" onClick={onClose}>
             ✕
@@ -155,7 +155,7 @@ export default function SceneView({
           <button
             className="save-btn"
             onClick={async () => {
-              await api.createCut(sceneIndex, emptyCut());
+              await api.createCut(scene.id, emptyCut());
               onChanged();
             }}
           >

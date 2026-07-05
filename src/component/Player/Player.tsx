@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Scene, Segment } from "../../domain";
+import type { Cut, Segment } from "../../domain";
 import type { ResourceMap } from "../../preview";
 import "./Player.css";
 import PictureView from "../PictureView/PictureView";
@@ -10,15 +10,13 @@ export type PlaylistItem = {
   cutNo: number;
 };
 
-export const buildPlaylist = (scenes: Scene[]): PlaylistItem[] => {
+export const buildPlaylist = (cuts: Cut[]): PlaylistItem[] => {
   const items: PlaylistItem[] = [];
   let cutNo = 0;
-  for (const scene of scenes) {
-    for (const cut of scene.cuts) {
-      cutNo++;
-      for (const segment of cut.segments) {
-        items.push({ segment, cutNo });
-      }
+  for (const cut of cuts) {
+    cutNo++;
+    for (const segment of cut.segments) {
+      items.push({ segment, cutNo });
     }
   }
   return items;

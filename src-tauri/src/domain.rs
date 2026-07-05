@@ -60,9 +60,12 @@ pub struct Background {
     pub image_path: String,
 }
 
+pub type CutId = String;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Cut {
+    pub id: CutId,
     pub background: Background,
     pub segments: Vec<Segment>,
 }
@@ -92,16 +95,19 @@ pub enum Entity {
     },
 }
 
+pub type SceneId = String;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Scene {
+    pub id: SceneId,
     #[serde(default)]
     pub set: Option<EntityId>,
     pub characters: Vec<EntityId>,
     pub props: Vec<EntityId>,
     pub dialogue: Dialogue,
     pub action: Action,
-    pub cuts: Vec<Cut>,
+    pub cuts: Vec<CutId>,
 }
 
 pub type TaskId = String;
@@ -124,7 +130,9 @@ pub struct Task {
 pub struct Project {
     pub ontology: BTreeMap<EntityId, Entity>,
     pub resources: BTreeMap<ResourceId, Resource>,
-    pub storyboard: Vec<Scene>,
+    pub scenes: BTreeMap<SceneId, Scene>,
+    pub cuts: BTreeMap<CutId, Cut>,
+    pub storyboard: Vec<SceneId>,
     #[serde(default)]
     pub tasks: BTreeMap<TaskId, Task>,
 }

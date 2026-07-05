@@ -8,7 +8,9 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 
-use crate::domain::{Cut, Entity, EntityId, Project, Resource, ResourceId, Scene, Task};
+use crate::domain::{
+    Cut, CutId, Entity, EntityId, Project, Resource, ResourceId, Scene, SceneId, Task,
+};
 
 const DEBOUNCE_MS: u64 = 700;
 const MAX_DELAY_MS: u64 = 3000;
@@ -27,33 +29,39 @@ pub enum Change {
         after: Option<Resource>,
     },
     Scene {
-        index: usize,
+        id: SceneId,
         before: Option<Scene>,
         after: Option<Scene>,
     },
     Cut {
-        scene: usize,
-        index: usize,
+        id: CutId,
         before: Option<Cut>,
         after: Option<Cut>,
     },
+    Storyboard {
+        before: Vec<SceneId>,
+        after: Vec<SceneId>,
+    },
 }
+
+type Step = Vec<Change>;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Dirty {
     Entity(EntityId),
     Resource(ResourceId),
+    Scene(SceneId),
+    Cut(CutId),
     Task(String),
-    Cut(usize, usize),
-    Board,
+    Storyboard,
 }
 
 pub struct Store {
     pub name: String,
     pub dir: PathBuf,
     pub project: Project,
-    pub undo: Vec<Change>,
-    pub redo: Vec<Change>,
+    pub undo: Vec<Step>,
+    pub redo: Vec<Step>,
     pub dirty: HashSet<Dirty>,
     pub generation: u64,
     pub first_dirty: Option<Instant>,
@@ -98,41 +106,20 @@ fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     let raw = serde_json::to_string_pretty(value).map_err(|e| e.to_string())?;
-    fs::write(path, raw).map_err(|e| e.to_string())
+    let temp = path.with_extension("json.tmp");
+    fs::write(&temp, raw).map_err(|e| e.to_string())?;
+    fs::rename(&temp, path).map_err(|e| e.to_string())
 }
 
-fn scene_dir(dir: &Path, index: usize) -> PathBuf {
-    dir.join("storyboard").join(format!("{index:04}"))
-}
-
-fn scene_meta(scene: &Scene) -> Scene {
-    let mut meta = scene.clone();
-    meta.cuts = Vec::new();
-    meta
-}
-
-fn write_scene_tree(dir: &Path, index: usize, scene: &Scene) -> Result<(), String> {
-    let sdir = scene_dir(dir, index);
-    write_json(&sdir.join("scene.json"), &scene_meta(scene))?;
-    for (j, cut) in scene.cuts.iter().enumerate() {
-        write_json(&sdir.join(format!("cut-{j:04}.json")), cut)?;
+fn entity_id(entity: &Entity) -> &str {
+    match entity {
+        Entity::Location { id, .. } => id,
+        Entity::Character { id, .. } => id,
+        Entity::Prop { id, .. } => id,
     }
-    Ok(())
 }
 
-fn write_board(dir: &Path, storyboard: &[Scene]) -> Result<(), String> {
-    let board = dir.join("storyboard");
-    if board.exists() {
-        fs::remove_dir_all(&board).map_err(|e| e.to_string())?;
-    }
-    fs::create_dir_all(&board).map_err(|e| e.to_string())?;
-    for (i, scene) in storyboard.iter().enumerate() {
-        write_scene_tree(dir, i, scene)?;
-    }
-    Ok(())
-}
-
-fn sorted_entries(dir: &Path) -> Result<Vec<PathBuf>, String> {
+fn json_entries(dir: &Path) -> Result<Vec<PathBuf>, String> {
     if !dir.exists() {
         return Ok(Vec::new());
     }
@@ -148,14 +135,16 @@ fn sorted_entries(dir: &Path) -> Result<Vec<PathBuf>, String> {
 fn load_project_fs(dir: &Path) -> Result<Project, String> {
     let mut project = Project::default();
 
-    for path in sorted_entries(&dir.join("ontology"))? {
+    for path in json_entries(&dir.join("ontology"))? {
         if path.extension().and_then(|e| e.to_str()) == Some("json") {
             let entity: Entity = read_json(&path)?;
-            project.ontology.insert(entity_id(&entity).to_string(), entity);
+            project
+                .ontology
+                .insert(entity_id(&entity).to_string(), entity);
         }
     }
 
-    for path in sorted_entries(&dir.join("resources"))? {
+    for path in json_entries(&dir.join("resources"))? {
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if name.ends_with(".meta.json") {
             let resource: Resource = read_json(&path)?;
@@ -163,50 +152,42 @@ fn load_project_fs(dir: &Path) -> Result<Project, String> {
         }
     }
 
-    for path in sorted_entries(&dir.join("tasks"))? {
+    for path in json_entries(&dir.join("scenes"))? {
+        if path.extension().and_then(|e| e.to_str()) == Some("json") {
+            let scene: Scene = read_json(&path)?;
+            project.scenes.insert(scene.id.clone(), scene);
+        }
+    }
+
+    for path in json_entries(&dir.join("cuts"))? {
+        if path.extension().and_then(|e| e.to_str()) == Some("json") {
+            let cut: Cut = read_json(&path)?;
+            project.cuts.insert(cut.id.clone(), cut);
+        }
+    }
+
+    for path in json_entries(&dir.join("tasks"))? {
         if path.extension().and_then(|e| e.to_str()) == Some("json") {
             let task: Task = read_json(&path)?;
             project.tasks.insert(task.id.clone(), task);
         }
     }
 
-    for sdir in sorted_entries(&dir.join("storyboard"))? {
-        if !sdir.is_dir() {
-            continue;
-        }
-        let meta = sdir.join("scene.json");
-        if !meta.exists() {
-            continue;
-        }
-        let mut scene: Scene = read_json(&meta)?;
-        scene.cuts = Vec::new();
-        for cut_path in sorted_entries(&sdir)? {
-            let name = cut_path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            if name.starts_with("cut-") && name.ends_with(".json") {
-                scene.cuts.push(read_json(&cut_path)?);
-            }
-        }
-        project.storyboard.push(scene);
+    let order = dir.join("storyboard.json");
+    if order.exists() {
+        let ids: Vec<SceneId> = read_json(&order)?;
+        project.storyboard = ids
+            .into_iter()
+            .filter(|id| project.scenes.contains_key(id))
+            .collect();
     }
 
     Ok(project)
 }
 
-fn entity_id(entity: &Entity) -> &str {
-    match entity {
-        Entity::Location { id, .. } => id,
-        Entity::Character { id, .. } => id,
-        Entity::Prop { id, .. } => id,
-    }
-}
-
 fn flush_store(store: &mut Store) -> Result<(), String> {
     let dirty: Vec<Dirty> = store.dirty.drain().collect();
     let dir = store.dir.clone();
-    let board_dirty = dirty.iter().any(|d| matches!(d, Dirty::Board));
-    if board_dirty {
-        write_board(&dir, &store.project.storyboard)?;
-    }
     for entry in dirty {
         match entry {
             Dirty::Entity(id) => {
@@ -227,6 +208,24 @@ fn flush_store(store: &mut Store) -> Result<(), String> {
                     }
                 }
             }
+            Dirty::Scene(id) => {
+                let path = dir.join("scenes").join(format!("{id}.json"));
+                match store.project.scenes.get(&id) {
+                    Some(scene) => write_json(&path, scene)?,
+                    None => {
+                        let _ = fs::remove_file(&path);
+                    }
+                }
+            }
+            Dirty::Cut(id) => {
+                let path = dir.join("cuts").join(format!("{id}.json"));
+                match store.project.cuts.get(&id) {
+                    Some(cut) => write_json(&path, cut)?,
+                    None => {
+                        let _ = fs::remove_file(&path);
+                    }
+                }
+            }
             Dirty::Task(id) => {
                 let path = dir.join("tasks").join(format!("{id}.json"));
                 match store.project.tasks.get(&id) {
@@ -236,20 +235,9 @@ fn flush_store(store: &mut Store) -> Result<(), String> {
                     }
                 }
             }
-            Dirty::Cut(scene, index) if !board_dirty => {
-                if let Some(cut) = store
-                    .project
-                    .storyboard
-                    .get(scene)
-                    .and_then(|s| s.cuts.get(index))
-                {
-                    write_json(
-                        &scene_dir(&dir, scene).join(format!("cut-{index:04}.json")),
-                        cut,
-                    )?;
-                }
+            Dirty::Storyboard => {
+                write_json(&dir.join("storyboard.json"), &store.project.storyboard)?;
             }
-            _ => {}
         }
     }
     store.first_dirty = None;
@@ -310,31 +298,13 @@ fn mark(store: &mut Store, dirty: Dirty) {
     }
 }
 
-fn push_change(store: &mut Store, change: Change) {
-    store.undo.push(change);
-    if store.undo.len() > HISTORY_CAP {
-        store.undo.remove(0);
-    }
-    store.redo.clear();
-}
-
 fn dirty_for(change: &Change) -> Dirty {
     match change {
         Change::Entity { id, .. } => Dirty::Entity(id.clone()),
         Change::Resource { id, .. } => Dirty::Resource(id.clone()),
-        Change::Scene { .. } => Dirty::Board,
-        Change::Cut {
-            scene,
-            index,
-            before,
-            after,
-        } => {
-            if before.is_some() && after.is_some() {
-                Dirty::Cut(*scene, *index)
-            } else {
-                Dirty::Board
-            }
-        }
+        Change::Scene { id, .. } => Dirty::Scene(id.clone()),
+        Change::Cut { id, .. } => Dirty::Cut(id.clone()),
+        Change::Storyboard { .. } => Dirty::Storyboard,
     }
 }
 
@@ -346,7 +316,7 @@ fn pick<T: Clone>(backwards: bool, before: &Option<T>, after: &Option<T>) -> Opt
     }
 }
 
-fn apply(project: &mut Project, change: &Change, backwards: bool) -> Result<(), String> {
+fn apply(project: &mut Project, change: &Change, backwards: bool) {
     match change {
         Change::Entity { id, before, after } => {
             match pick(backwards, before, after) {
@@ -360,83 +330,54 @@ fn apply(project: &mut Project, change: &Change, backwards: bool) -> Result<(), 
                 None => project.resources.remove(id),
             };
         }
-        Change::Scene {
-            index,
-            before,
-            after,
-        } => {
-            let value = pick(backwards, before, after);
-            let had = if backwards {
-                after.is_some()
-            } else {
-                before.is_some()
+        Change::Scene { id, before, after } => {
+            match pick(backwards, before, after) {
+                Some(scene) => project.scenes.insert(id.clone(), scene),
+                None => project.scenes.remove(id),
             };
-            match (had, value) {
-                (true, Some(scene)) => {
-                    let slot = project
-                        .storyboard
-                        .get_mut(*index)
-                        .ok_or("scene index out of range")?;
-                    *slot = scene;
-                }
-                (true, None) => {
-                    if *index < project.storyboard.len() {
-                        project.storyboard.remove(*index);
-                    }
-                }
-                (false, Some(scene)) => {
-                    let at = (*index).min(project.storyboard.len());
-                    project.storyboard.insert(at, scene);
-                }
-                (false, None) => {}
-            }
         }
-        Change::Cut {
-            scene,
-            index,
-            before,
-            after,
-        } => {
-            let cuts = &mut project
-                .storyboard
-                .get_mut(*scene)
-                .ok_or("scene index out of range")?
-                .cuts;
-            let value = pick(backwards, before, after);
-            let had = if backwards {
-                after.is_some()
-            } else {
-                before.is_some()
+        Change::Cut { id, before, after } => {
+            match pick(backwards, before, after) {
+                Some(cut) => project.cuts.insert(id.clone(), cut),
+                None => project.cuts.remove(id),
             };
-            match (had, value) {
-                (true, Some(cut)) => {
-                    let slot = cuts.get_mut(*index).ok_or("cut index out of range")?;
-                    *slot = cut;
-                }
-                (true, None) => {
-                    if *index < cuts.len() {
-                        cuts.remove(*index);
-                    }
-                }
-                (false, Some(cut)) => {
-                    let at = (*index).min(cuts.len());
-                    cuts.insert(at, cut);
-                }
-                (false, None) => {}
-            }
+        }
+        Change::Storyboard { before, after } => {
+            project.storyboard = if backwards {
+                before.clone()
+            } else {
+                after.clone()
+            };
         }
     }
-    Ok(())
 }
 
-fn mutate(
-    state: &tauri::State<AppState>,
-    change: Change,
-) -> Result<(), String> {
+fn apply_step(project: &mut Project, step: &Step, backwards: bool) {
+    if backwards {
+        for change in step.iter().rev() {
+            apply(project, change, true);
+        }
+    } else {
+        for change in step {
+            apply(project, change, false);
+        }
+    }
+}
+
+fn mutate(state: &tauri::State<AppState>, step: Step) -> Result<(), String> {
+    if step.is_empty() {
+        return Ok(());
+    }
     with_store(state, |store| {
-        apply(&mut store.project, &change, false)?;
-        mark(store, dirty_for(&change));
-        push_change(store, change);
+        apply_step(&mut store.project, &step, false);
+        for change in &step {
+            mark(store, dirty_for(change));
+        }
+        store.undo.push(step);
+        if store.undo.len() > HISTORY_CAP {
+            store.undo.remove(0);
+        }
+        store.redo.clear();
         Ok(())
     })?;
     schedule_flush(state);
@@ -533,7 +474,21 @@ pub fn get_resources(
 }
 
 #[tauri::command]
-pub fn get_storyboard(state: tauri::State<AppState>) -> Result<Vec<Scene>, String> {
+pub fn get_scenes(
+    state: tauri::State<AppState>,
+) -> Result<std::collections::BTreeMap<SceneId, Scene>, String> {
+    with_store(&state, |store| Ok(store.project.scenes.clone()))
+}
+
+#[tauri::command]
+pub fn get_cuts(
+    state: tauri::State<AppState>,
+) -> Result<std::collections::BTreeMap<CutId, Cut>, String> {
+    with_store(&state, |store| Ok(store.project.cuts.clone()))
+}
+
+#[tauri::command]
+pub fn get_storyboard(state: tauri::State<AppState>) -> Result<Vec<SceneId>, String> {
     with_store(&state, |store| Ok(store.project.storyboard.clone()))
 }
 
@@ -555,11 +510,11 @@ pub fn create_entity(state: tauri::State<AppState>, entity: Entity) -> Result<()
     })?;
     mutate(
         &state,
-        Change::Entity {
+        vec![Change::Entity {
             id,
             before: None,
             after: Some(entity),
-        },
+        }],
     )
 }
 
@@ -576,11 +531,11 @@ pub fn update_entity(state: tauri::State<AppState>, entity: Entity) -> Result<()
     })?;
     mutate(
         &state,
-        Change::Entity {
+        vec![Change::Entity {
             id,
             before: Some(before),
             after: Some(entity),
-        },
+        }],
     )
 }
 
@@ -596,11 +551,11 @@ pub fn delete_entity(state: tauri::State<AppState>, id: EntityId) -> Result<(), 
     })?;
     mutate(
         &state,
-        Change::Entity {
+        vec![Change::Entity {
             id,
             before: Some(before),
             after: None,
-        },
+        }],
     )
 }
 
@@ -638,11 +593,11 @@ pub fn upload_resource(
     })?;
     mutate(
         &state,
-        Change::Resource {
+        vec![Change::Resource {
             id: resource.id.clone(),
             before: None,
             after: Some(resource.clone()),
-        },
+        }],
     )?;
     Ok(resource)
 }
@@ -659,11 +614,11 @@ pub fn update_resource(state: tauri::State<AppState>, resource: Resource) -> Res
     })?;
     mutate(
         &state,
-        Change::Resource {
+        vec![Change::Resource {
             id: resource.id.clone(),
             before: Some(before),
             after: Some(resource),
-        },
+        }],
     )
 }
 
@@ -679,144 +634,218 @@ pub fn delete_resource(state: tauri::State<AppState>, id: ResourceId) -> Result<
     })?;
     mutate(
         &state,
-        Change::Resource {
+        vec![Change::Resource {
             id,
             before: Some(before),
             after: None,
-        },
+        }],
     )
 }
 
 #[tauri::command]
-pub fn create_scene(state: tauri::State<AppState>, scene: Scene) -> Result<usize, String> {
-    let index = with_store(&state, |store| Ok(store.project.storyboard.len()))?;
-    mutate(
-        &state,
-        Change::Scene {
-            index,
-            before: None,
-            after: Some(scene),
-        },
-    )?;
-    Ok(index)
-}
-
-#[tauri::command]
-pub fn update_scene(
+pub fn create_scene(
     state: tauri::State<AppState>,
-    index: usize,
     scene: Scene,
+    cuts: Vec<Cut>,
 ) -> Result<(), String> {
+    let order = with_store(&state, |store| {
+        if store.project.scenes.contains_key(&scene.id) {
+            return Err(format!("scene {} already exists", scene.id));
+        }
+        for cut in &cuts {
+            if store.project.cuts.contains_key(&cut.id) {
+                return Err(format!("cut {} already exists", cut.id));
+            }
+        }
+        Ok(store.project.storyboard.clone())
+    })?;
+    let mut step: Step = cuts
+        .into_iter()
+        .map(|cut| Change::Cut {
+            id: cut.id.clone(),
+            before: None,
+            after: Some(cut),
+        })
+        .collect();
+    let mut after = order.clone();
+    after.push(scene.id.clone());
+    step.push(Change::Scene {
+        id: scene.id.clone(),
+        before: None,
+        after: Some(scene),
+    });
+    step.push(Change::Storyboard {
+        before: order,
+        after,
+    });
+    mutate(&state, step)
+}
+
+#[tauri::command]
+pub fn update_scene(state: tauri::State<AppState>, scene: Scene) -> Result<(), String> {
     let before = with_store(&state, |store| {
         store
             .project
-            .storyboard
-            .get(index)
+            .scenes
+            .get(&scene.id)
             .cloned()
-            .ok_or(format!("scene {index} does not exist"))
+            .ok_or(format!("scene {} does not exist", scene.id))
     })?;
     mutate(
         &state,
-        Change::Scene {
-            index,
+        vec![Change::Scene {
+            id: scene.id.clone(),
             before: Some(before),
             after: Some(scene),
-        },
+        }],
     )
 }
 
 #[tauri::command]
-pub fn delete_scene(state: tauri::State<AppState>, index: usize) -> Result<(), String> {
-    let before = with_store(&state, |store| {
-        store
+pub fn delete_scene(state: tauri::State<AppState>, id: SceneId) -> Result<(), String> {
+    let (scene, cuts, order) = with_store(&state, |store| {
+        let scene = store
             .project
-            .storyboard
-            .get(index)
+            .scenes
+            .get(&id)
             .cloned()
-            .ok_or(format!("scene {index} does not exist"))
+            .ok_or(format!("scene {id} does not exist"))?;
+        let cuts: Vec<Cut> = scene
+            .cuts
+            .iter()
+            .filter_map(|cut_id| store.project.cuts.get(cut_id).cloned())
+            .collect();
+        Ok((scene, cuts, store.project.storyboard.clone()))
     })?;
+    let mut step: Step = cuts
+        .into_iter()
+        .map(|cut| Change::Cut {
+            id: cut.id.clone(),
+            before: Some(cut),
+            after: None,
+        })
+        .collect();
+    step.push(Change::Scene {
+        id: id.clone(),
+        before: Some(scene),
+        after: None,
+    });
+    let after: Vec<SceneId> = order.iter().filter(|s| **s != id).cloned().collect();
+    step.push(Change::Storyboard {
+        before: order,
+        after,
+    });
+    mutate(&state, step)
+}
+
+#[tauri::command]
+pub fn update_storyboard(
+    state: tauri::State<AppState>,
+    order: Vec<SceneId>,
+) -> Result<(), String> {
+    let before = with_store(&state, |store| Ok(store.project.storyboard.clone()))?;
     mutate(
         &state,
-        Change::Scene {
-            index,
-            before: Some(before),
-            after: None,
-        },
+        vec![Change::Storyboard {
+            before,
+            after: order,
+        }],
     )
 }
 
 #[tauri::command]
 pub fn create_cut(
     state: tauri::State<AppState>,
-    scene: usize,
-    cut: Cut,
-) -> Result<usize, String> {
-    let index = with_store(&state, |store| {
-        store
-            .project
-            .storyboard
-            .get(scene)
-            .map(|s| s.cuts.len())
-            .ok_or(format!("scene {scene} does not exist"))
-    })?;
-    mutate(
-        &state,
-        Change::Cut {
-            scene,
-            index,
-            before: None,
-            after: Some(cut),
-        },
-    )?;
-    Ok(index)
-}
-
-#[tauri::command]
-pub fn update_cut(
-    state: tauri::State<AppState>,
-    scene: usize,
-    index: usize,
+    scene_id: SceneId,
     cut: Cut,
 ) -> Result<(), String> {
-    let before = with_store(&state, |store| {
+    let scene = with_store(&state, |store| {
+        if store.project.cuts.contains_key(&cut.id) {
+            return Err(format!("cut {} already exists", cut.id));
+        }
         store
             .project
-            .storyboard
-            .get(scene)
-            .and_then(|s| s.cuts.get(index))
+            .scenes
+            .get(&scene_id)
             .cloned()
-            .ok_or(format!("cut {scene}/{index} does not exist"))
+            .ok_or(format!("scene {scene_id} does not exist"))
     })?;
+    let mut after = scene.clone();
+    after.cuts.push(cut.id.clone());
     mutate(
         &state,
-        Change::Cut {
-            scene,
-            index,
-            before: Some(before),
-            after: Some(cut),
-        },
+        vec![
+            Change::Cut {
+                id: cut.id.clone(),
+                before: None,
+                after: Some(cut),
+            },
+            Change::Scene {
+                id: scene_id,
+                before: Some(scene),
+                after: Some(after),
+            },
+        ],
     )
 }
 
 #[tauri::command]
-pub fn delete_cut(state: tauri::State<AppState>, scene: usize, index: usize) -> Result<(), String> {
+pub fn update_cut(state: tauri::State<AppState>, cut: Cut) -> Result<(), String> {
     let before = with_store(&state, |store| {
         store
             .project
-            .storyboard
-            .get(scene)
-            .and_then(|s| s.cuts.get(index))
+            .cuts
+            .get(&cut.id)
             .cloned()
-            .ok_or(format!("cut {scene}/{index} does not exist"))
+            .ok_or(format!("cut {} does not exist", cut.id))
     })?;
     mutate(
         &state,
-        Change::Cut {
-            scene,
-            index,
+        vec![Change::Cut {
+            id: cut.id.clone(),
             before: Some(before),
-            after: None,
-        },
+            after: Some(cut),
+        }],
+    )
+}
+
+#[tauri::command]
+pub fn delete_cut(
+    state: tauri::State<AppState>,
+    scene_id: SceneId,
+    id: CutId,
+) -> Result<(), String> {
+    let (cut, scene) = with_store(&state, |store| {
+        let cut = store
+            .project
+            .cuts
+            .get(&id)
+            .cloned()
+            .ok_or(format!("cut {id} does not exist"))?;
+        let scene = store
+            .project
+            .scenes
+            .get(&scene_id)
+            .cloned()
+            .ok_or(format!("scene {scene_id} does not exist"))?;
+        Ok((cut, scene))
+    })?;
+    let mut after = scene.clone();
+    after.cuts.retain(|cut_id| *cut_id != id);
+    mutate(
+        &state,
+        vec![
+            Change::Cut {
+                id,
+                before: Some(cut),
+                after: None,
+            },
+            Change::Scene {
+                id: scene_id,
+                before: Some(scene),
+                after: Some(after),
+            },
+        ],
     )
 }
 
@@ -850,12 +879,14 @@ pub fn update_task(state: tauri::State<AppState>, task: Task) -> Result<(), Stri
 #[tauri::command]
 pub fn undo(state: tauri::State<AppState>) -> Result<bool, String> {
     let applied = with_store(&state, |store| {
-        let Some(change) = store.undo.pop() else {
+        let Some(step) = store.undo.pop() else {
             return Ok(false);
         };
-        apply(&mut store.project, &change, true)?;
-        mark(store, dirty_for(&change));
-        store.redo.push(change);
+        apply_step(&mut store.project, &step, true);
+        for change in &step {
+            mark(store, dirty_for(change));
+        }
+        store.redo.push(step);
         Ok(true)
     })?;
     if applied {
@@ -867,12 +898,14 @@ pub fn undo(state: tauri::State<AppState>) -> Result<bool, String> {
 #[tauri::command]
 pub fn redo(state: tauri::State<AppState>) -> Result<bool, String> {
     let applied = with_store(&state, |store| {
-        let Some(change) = store.redo.pop() else {
+        let Some(step) = store.redo.pop() else {
             return Ok(false);
         };
-        apply(&mut store.project, &change, false)?;
-        mark(store, dirty_for(&change));
-        store.undo.push(change);
+        apply_step(&mut store.project, &step, false);
+        for change in &step {
+            mark(store, dirty_for(change));
+        }
+        store.undo.push(step);
         Ok(true)
     })?;
     if applied {

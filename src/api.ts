@@ -1,11 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   Cut,
+  CutId,
   Entity,
   EntityId,
   Resource,
   ResourceId,
   Scene,
+  SceneId,
   Task,
   TaskId,
 } from "./domain";
@@ -21,7 +23,9 @@ export const api = {
 
   getOntology: () => invoke<Record<EntityId, Entity>>("get_ontology"),
   getResources: () => invoke<Record<ResourceId, Resource>>("get_resources"),
-  getStoryboard: () => invoke<Scene[]>("get_storyboard"),
+  getScenes: () => invoke<Record<SceneId, Scene>>("get_scenes"),
+  getCuts: () => invoke<Record<CutId, Cut>>("get_cuts"),
+  getStoryboard: () => invoke<SceneId[]>("get_storyboard"),
   getTasks: () => invoke<Record<TaskId, Task>>("get_tasks"),
 
   createEntity: (entity: Entity) => invoke<void>("create_entity", { entity }),
@@ -32,17 +36,18 @@ export const api = {
     invoke<void>("update_resource", { resource }),
   deleteResource: (id: ResourceId) => invoke<void>("delete_resource", { id }),
 
-  createScene: (scene: Scene) => invoke<number>("create_scene", { scene }),
-  updateScene: (index: number, scene: Scene) =>
-    invoke<void>("update_scene", { index, scene }),
-  deleteScene: (index: number) => invoke<void>("delete_scene", { index }),
+  createScene: (scene: Scene, cuts: Cut[]) =>
+    invoke<void>("create_scene", { scene, cuts }),
+  updateScene: (scene: Scene) => invoke<void>("update_scene", { scene }),
+  deleteScene: (id: SceneId) => invoke<void>("delete_scene", { id }),
+  updateStoryboard: (order: SceneId[]) =>
+    invoke<void>("update_storyboard", { order }),
 
-  createCut: (scene: number, cut: Cut) =>
-    invoke<number>("create_cut", { scene, cut }),
-  updateCut: (scene: number, index: number, cut: Cut) =>
-    invoke<void>("update_cut", { scene, index, cut }),
-  deleteCut: (scene: number, index: number) =>
-    invoke<void>("delete_cut", { scene, index }),
+  createCut: (sceneId: SceneId, cut: Cut) =>
+    invoke<void>("create_cut", { sceneId, cut }),
+  updateCut: (cut: Cut) => invoke<void>("update_cut", { cut }),
+  deleteCut: (sceneId: SceneId, id: CutId) =>
+    invoke<void>("delete_cut", { sceneId, id }),
 
   createTask: (task: Task) => invoke<void>("create_task", { task }),
   updateTask: (task: Task) => invoke<void>("update_task", { task }),

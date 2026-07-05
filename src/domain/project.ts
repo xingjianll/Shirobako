@@ -1,11 +1,14 @@
+import type { Cut, CutId } from "./cut";
 import type { Entity, EntityId } from "./entity";
 import type { Resource, ResourceId } from "./resource";
-import type { Scene } from "./scene";
+import type { Scene, SceneId } from "./scene";
 import type { Task, TaskId } from "./task";
 
 export type Project = {
   ontology: Record<EntityId, Entity>;
   resources: Record<ResourceId, Resource>;
-  storyboard: Scene[];
+  scenes: Record<SceneId, Scene>;
+  cuts: Record<CutId, Cut>;
+  storyboard: SceneId[];
   tasks: Record<TaskId, Task>;
 };

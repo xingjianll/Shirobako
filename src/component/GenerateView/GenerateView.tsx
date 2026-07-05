@@ -6,13 +6,10 @@ import {
   ENTITY_TAG,
   type Cut,
   type Entity,
-  type Scene,
 } from "../../domain";
 import { entityPreview, type ResourceMap } from "../../preview";
 import type { Ontology } from "../RichText/RichText";
 import "./GenerateView.css";
-
-export type CutRef = { sceneIndex: number; cutIndex: number };
 
 const collectEntityIds = (cut: Cut): string[] => {
   const ids: string[] = [];
@@ -33,15 +30,13 @@ const collectEntityIds = (cut: Cut): string[] => {
 };
 
 export default function GenerateView({
-  selection,
-  scenes,
+  cuts,
   ontology,
   resources,
   dir,
   onClose,
 }: {
-  selection: CutRef[];
-  scenes: Scene[];
+  cuts: Cut[];
   ontology: Ontology;
   resources: ResourceMap;
   dir: string;
@@ -51,9 +46,6 @@ export default function GenerateView({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const cuts = selection
-    .map((ref) => scenes[ref.sceneIndex]?.cuts[ref.cutIndex])
-    .filter((cut): cut is Cut => cut !== undefined);
   const totalDuration = cutsDuration(cuts);
 
   const closure = useMemo(() => {
@@ -68,7 +60,7 @@ export default function GenerateView({
       }
     }
     return entities;
-  }, [scenes, selection, ontology]);
+  }, [cuts, ontology]);
 
   const prompt = useMemo(() => {
     const body = {

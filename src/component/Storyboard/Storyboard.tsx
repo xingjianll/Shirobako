@@ -10,12 +10,15 @@ import { api } from "../../api";
 import {
   cutsDuration,
   emptyCut,
+  newSceneId,
   segmentCount,
   type Cut,
+  type CutId,
   type Entity,
   type EntityId,
   type RichText as RichTextValue,
   type Scene,
+  type SceneId,
   type Segment,
 } from "../../domain";
 import { entityPreview, type ResourceMap } from "../../preview";
@@ -24,7 +27,7 @@ import Player, { buildPlaylist } from "../Player/Player";
 import PictureView from "../PictureView/PictureView";
 import RichText, { type Ontology } from "../RichText/RichText";
 import SceneView from "../SceneView/SceneView";
-import GenerateView, { type CutRef } from "../GenerateView/GenerateView";
+import GenerateView from "../GenerateView/GenerateView";
 import Tap from "../Tap/Tap";
 import "./Storyboard.css";
 
@@ -105,7 +108,8 @@ function SlatePreview({
 
 function SlateCell({
   scene,
-  sceneIndex,
+  cuts,
+  sceneNumber,
   rowCount,
   ontology,
   dir,
@@ -113,7 +117,8 @@ function SlateCell({
   onOpen,
 }: {
   scene: Scene;
-  sceneIndex: number;
+  cuts: Cut[];
+  sceneNumber: number;
   rowCount: number;
   ontology: Ontology;
   dir: string;
@@ -127,7 +132,7 @@ function SlateCell({
     <td className="slate-cell" rowSpan={rowCount} onClick={onOpen}>
       <div className="slate-wrap">
         <p className="scene-no">
-          SCENE {String(sceneIndex + 1).padStart(2, "0")}
+          SCENE {String(sceneNumber).padStart(2, "0")}
         </p>
         <div className="slate-scroll">
           <div className="slate-inner">
@@ -152,11 +157,11 @@ function SlateCell({
             <dl className="stats">
               <div className="stat">
                 <dt>Cuts</dt>
-                <dd>{scene.cuts.length}</dd>
+                <dd>{cuts.length}</dd>
               </div>
               <div className="stat">
                 <dt>Dur</dt>
-                <dd>{formatSeconds(cutsDuration(scene.cuts))}</dd>
+                <dd>{formatSeconds(cutsDuration(cuts))}</dd>
               </div>
             </dl>
           </div>
@@ -214,22 +219,29 @@ export default function Storyboard({
   version: number;
   nav: ReactNode;
 }) {
-  const [scenes, setScenes] = useState<Scene[]>([]);
+  const [order, setOrder] = useState<SceneId[]>([]);
+  const [sceneMap, setSceneMap] = useState<Record<SceneId, Scene>>({});
+  const [cutMap, setCutMap] = useState<Record<CutId, Cut>>({});
   const [ontology, setOntology] = useState<Ontology>({});
   const [resources, setResources] = useState<ResourceMap>({});
   const [playerIndex, setPlayerIndex] = useState<number | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
-  const [sceneView, setSceneView] = useState<number | null>(null);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [sceneView, setSceneView] = useState<SceneId | null>(null);
+  const [selected, setSelected] = useState<Set<CutId>>(new Set());
   const [genOpen, setGenOpen] = useState(false);
 
   const load = useCallback(async () => {
-    const [storyboard, entities, resourceMap] = await Promise.all([
-      api.getStoryboard(),
-      api.getOntology(),
-      api.getResources(),
-    ]);
-    setScenes(storyboard);
+    const [storyboard, scenes, cuts, entities, resourceMap] =
+      await Promise.all([
+        api.getStoryboard(),
+        api.getScenes(),
+        api.getCuts(),
+        api.getOntology(),
+        api.getResources(),
+      ]);
+    setOrder(storyboard);
+    setSceneMap(scenes);
+    setCutMap(cuts);
     setOntology(entities);
     setResources(resourceMap);
   }, []);
@@ -238,101 +250,99 @@ export default function Storyboard({
     load();
   }, [load, version]);
 
-  const totalCuts = scenes.reduce((n, scene) => n + scene.cuts.length, 0);
-  const totalTime = scenes.reduce(
-    (total, scene) => total + cutsDuration(scene.cuts),
-    0,
+  const orderedScenes = useMemo(
+    () =>
+      order
+        .map((id) => sceneMap[id])
+        .filter((scene): scene is Scene => scene !== undefined),
+    [order, sceneMap],
   );
-  const playlist = useMemo(() => buildPlaylist(scenes), [scenes]);
+  const sceneCuts = useCallback(
+    (scene: Scene) =>
+      scene.cuts
+        .map((id) => cutMap[id])
+        .filter((cut): cut is Cut => cut !== undefined),
+    [cutMap],
+  );
 
-  const toggleCut = (key: string) =>
+  const allCuts = useMemo(
+    () => orderedScenes.flatMap(sceneCuts),
+    [orderedScenes, sceneCuts],
+  );
+  const totalTime = cutsDuration(allCuts);
+  const playlist = useMemo(() => buildPlaylist(allCuts), [allCuts]);
+
+  const toggleCut = (id: CutId) =>
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
 
-  const selectedRefs: CutRef[] = [...selected]
-    .map((key) => {
-      const [sceneIndex, cutIndex] = key.split(":").map(Number);
-      return { sceneIndex, cutIndex };
-    })
-    .filter((ref) => scenes[ref.sceneIndex]?.cuts[ref.cutIndex]);
-  const selectedDuration = selectedRefs.reduce(
-    (total, ref) =>
-      total + cutsDuration([scenes[ref.sceneIndex].cuts[ref.cutIndex]]),
-    0,
-  );
+  const selectedCuts = allCuts.filter((cut) => selected.has(cut.id));
+  const selectedDuration = cutsDuration(selectedCuts);
 
   const addScene = async () => {
-    await api.createScene({
-      set: null,
-      characters: [],
-      props: [],
-      dialogue: { speaker: "", text: "" },
-      action: { description: "" },
-      cuts: [emptyCut()],
-    });
+    const cut = emptyCut();
+    await api.createScene(
+      {
+        id: newSceneId(),
+        set: null,
+        characters: [],
+        props: [],
+        dialogue: { speaker: "", text: "" },
+        action: { description: "" },
+        cuts: [cut.id],
+      },
+      [cut],
+    );
     await load();
   };
 
   const commitField = async (
-    sceneIndex: number,
-    cutIndex: number,
+    cut: Cut,
     segmentIndex: number,
     field: SegmentField,
     value: RichTextValue,
   ) => {
-    const cut = scenes[sceneIndex]?.cuts[cutIndex];
-    if (!cut) return;
     if (fieldValue(cut.segments[segmentIndex], field) !== value) {
-      await api.updateCut(
-        sceneIndex,
-        cutIndex,
-        withFieldValue(cut, segmentIndex, field, value),
-      );
+      await api.updateCut(withFieldValue(cut, segmentIndex, field, value));
       await load();
     }
   };
 
   const commitDuration = async (
-    sceneIndex: number,
-    cutIndex: number,
+    cut: Cut,
     segmentIndex: number,
     value: number,
   ) => {
-    const cut = scenes[sceneIndex]?.cuts[cutIndex];
-    if (!cut || cut.segments[segmentIndex].duration === value) return;
+    if (cut.segments[segmentIndex].duration === value) return;
     const next = structuredClone(cut);
     next.segments[segmentIndex].duration = value;
-    await api.updateCut(sceneIndex, cutIndex, next);
+    await api.updateCut(next);
     await load();
   };
 
   const uploadPicture = async (
-    sceneIndex: number,
-    cutIndex: number,
+    cut: Cut,
     segmentIndex: number,
     file: File,
   ) => {
-    const cut = scenes[sceneIndex]?.cuts[cutIndex];
-    if (!cut) return;
     const resource = await uploadResource(file);
     const next = structuredClone(cut);
     next.segments[segmentIndex].picture = { kind: "image", image: resource.id };
-    await api.updateCut(sceneIndex, cutIndex, next);
+    await api.updateCut(next);
     await load();
   };
 
   const editableCell = (
-    sceneIndex: number,
-    cutIndex: number,
+    cut: Cut,
     segmentIndex: number,
     field: SegmentField,
     segment: Segment,
   ) => {
-    const key = `${sceneIndex}-${cutIndex}-${segmentIndex}-${field}`;
+    const key = `${cut.id}-${segmentIndex}-${field}`;
     if (editing === key) {
       return (
         <td className="cell-editing">
@@ -341,13 +351,7 @@ export default function Storyboard({
             autoFocus
             defaultValue={fieldValue(segment, field)}
             onBlur={(e) => {
-              commitField(
-                sceneIndex,
-                cutIndex,
-                segmentIndex,
-                field,
-                e.target.value,
-              );
+              commitField(cut, segmentIndex, field, e.target.value);
               setEditing(null);
             }}
           />
@@ -362,12 +366,11 @@ export default function Storyboard({
   };
 
   const durationCell = (
-    sceneIndex: number,
-    cutIndex: number,
+    cut: Cut,
     segmentIndex: number,
     segment: Segment,
   ) => {
-    const key = `${sceneIndex}-${cutIndex}-${segmentIndex}-duration`;
+    const key = `${cut.id}-${segmentIndex}-duration`;
     if (editing === key) {
       return (
         <td className="cd dur">
@@ -382,7 +385,7 @@ export default function Storyboard({
               onBlur={(e) => {
                 const value = Number(e.target.value);
                 if (Number.isFinite(value) && value > 0) {
-                  commitDuration(sceneIndex, cutIndex, segmentIndex, value);
+                  commitDuration(cut, segmentIndex, value);
                 }
                 setEditing(null);
               }}
@@ -401,11 +404,12 @@ export default function Storyboard({
   const rows: ReactNode[] = [];
   let cutNo = 0;
 
-  scenes.forEach((scene, sceneIndex) => {
-    const lastCut = scene.cuts.length - 1;
-    const rowCount = segmentCount(scene.cuts);
+  orderedScenes.forEach((scene, sceneIndex) => {
+    const cuts = sceneCuts(scene);
+    const lastCut = cuts.length - 1;
+    const rowCount = segmentCount(cuts);
 
-    scene.cuts.forEach((cut, cutIndex) => {
+    cuts.forEach((cut, cutIndex) => {
       cutNo++;
       const isLastCut = cutIndex === lastCut;
 
@@ -421,19 +425,17 @@ export default function Storyboard({
             .join(" ") || undefined;
 
         rows.push(
-          <tr
-            key={`${sceneIndex}-${cutIndex}-${segmentIndex}`}
-            className={rowClass}
-          >
+          <tr key={`${cut.id}-${segmentIndex}`} className={rowClass}>
             {isFirstRow ? (
               <SlateCell
                 scene={scene}
-                sceneIndex={sceneIndex}
+                cuts={cuts}
+                sceneNumber={sceneIndex + 1}
                 rowCount={rowCount}
                 ontology={ontology}
                 dir={dir}
                 resources={resources}
-                onOpen={() => setSceneView(sceneIndex)}
+                onOpen={() => setSceneView(scene.id)}
               />
             ) : null}
             {segmentIndex === 0 ? (
@@ -441,12 +443,10 @@ export default function Storyboard({
                 className={
                   "cd cut-no" +
                   (isLastCut ? " scene-end" : "") +
-                  (selected.has(`${sceneIndex}:${cutIndex}`)
-                    ? " cut-selected"
-                    : "")
+                  (selected.has(cut.id) ? " cut-selected" : "")
                 }
                 rowSpan={cut.segments.length}
-                onClick={() => toggleCut(`${sceneIndex}:${cutIndex}`)}
+                onClick={() => toggleCut(cut.id)}
               >
                 <div className="cd-box">{cutNo}</div>
               </td>
@@ -455,19 +455,19 @@ export default function Storyboard({
               segment={segment}
               dir={dir}
               resources={resources}
-              onUpload={(file) =>
-                uploadPicture(sceneIndex, cutIndex, segmentIndex, file)
-              }
+              onUpload={(file) => uploadPicture(cut, segmentIndex, file)}
             />
-            {editableCell(sceneIndex, cutIndex, segmentIndex, "dialogue", segment)}
-            {editableCell(sceneIndex, cutIndex, segmentIndex, "action", segment)}
-            {editableCell(sceneIndex, cutIndex, segmentIndex, "soundEffect", segment)}
-            {durationCell(sceneIndex, cutIndex, segmentIndex, segment)}
+            {editableCell(cut, segmentIndex, "dialogue", segment)}
+            {editableCell(cut, segmentIndex, "action", segment)}
+            {editableCell(cut, segmentIndex, "soundEffect", segment)}
+            {durationCell(cut, segmentIndex, segment)}
           </tr>,
         );
       });
     });
   });
+
+  const viewedScene = sceneView ? (sceneMap[sceneView] ?? null) : null;
 
   return (
     <main className="sheet">
@@ -525,7 +525,7 @@ export default function Storyboard({
             + SCENE
           </button>
           <p className="mast-total">
-            {scenes.length} scenes · {totalCuts} cuts ·{" "}
+            {orderedScenes.length} scenes · {allCuts.length} cuts ·{" "}
             {formatSeconds(totalTime)}
           </p>
         </div>
@@ -542,10 +542,10 @@ export default function Storyboard({
         />
       ) : null}
 
-      {sceneView !== null && scenes[sceneView] ? (
+      {viewedScene ? (
         <SceneView
-          sceneIndex={sceneView}
-          scene={scenes[sceneView]}
+          scene={viewedScene}
+          sceneNumber={order.indexOf(viewedScene.id) + 1}
           ontology={ontology}
           onChanged={load}
           onClose={() => setSceneView(null)}
@@ -554,8 +554,7 @@ export default function Storyboard({
 
       {genOpen ? (
         <GenerateView
-          selection={selectedRefs}
-          scenes={scenes}
+          cuts={selectedCuts}
           ontology={ontology}
           resources={resources}
           dir={dir}

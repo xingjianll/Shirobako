@@ -2,6 +2,18 @@ import type { Background } from "./background";
 import type { Duration } from "./duration";
 import type { Segment } from "./segment";
 
+export type CutId = string;
+
+export type Cut = {
+  id: CutId;
+  background: Background;
+  segments: Segment[];
+};
+
+const random = () => Math.random().toString(36).slice(2, 8);
+
+export const newCutId = (): CutId => `c${Date.now().toString(36)}${random()}`;
+
 export const emptySegment = (): Segment => ({
   picture: { kind: "image", image: "" },
   action: { description: "" },
@@ -11,14 +23,10 @@ export const emptySegment = (): Segment => ({
 });
 
 export const emptyCut = (): Cut => ({
+  id: newCutId(),
   background: { imagePath: "" },
   segments: [emptySegment()],
 });
-
-export type Cut = {
-  background: Background;
-  segments: Segment[];
-};
 
 export const cutsDuration = (cuts: Cut[]): Duration =>
   cuts.reduce(
