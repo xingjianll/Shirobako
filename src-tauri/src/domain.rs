@@ -95,7 +95,8 @@ pub enum Entity {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Scene {
-    pub set: Entity,
+    #[serde(default)]
+    pub set: Option<Entity>,
     pub characters: Vec<Entity>,
     pub props: Vec<Entity>,
     pub dialogue: Dialogue,

@@ -83,7 +83,7 @@ function SlateCell({
         <div className="slate-scroll">
           <div className="slate-inner">
             <div className="slate-body">
-              <h2 className="scene-title">{scene.set.name}</h2>
+              <h2 className="scene-title">{scene.set ? scene.set.name : "—"}</h2>
               <dl className="meta">
                 <div>
                   <dt>Characters</dt>
@@ -241,23 +241,8 @@ export default function Storyboard({ nav }: { nav: ReactNode }) {
 
   const addScene = () =>
     update((p) => {
-      let location = Object.values(p.ontology).find(
-        (entity) => entity.kind === "location",
-      );
-      if (!location) {
-        let n = 1;
-        while (p.ontology[`location-${n}`]) n++;
-        location = {
-          kind: "location",
-          id: `location-${n}`,
-          name: "Untitled location",
-          description: "",
-          resources: [],
-        };
-        p.ontology[location.id] = location;
-      }
       p.storyboard.push({
-        set: structuredClone(location),
+        set: null,
         characters: [],
         props: [],
         dialogue: { speaker: "", text: "" },

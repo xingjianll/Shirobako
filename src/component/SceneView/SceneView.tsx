@@ -101,15 +101,17 @@ export default function SceneView({
           <p className="scene-label">SET</p>
           <select
             className="scene-select"
-            value={scene.set.id}
+            value={scene.set?.id ?? ""}
             onChange={(e) =>
               update((p) => {
                 const entity = p.ontology[e.target.value];
-                if (entity)
-                  p.storyboard[sceneIndex].set = structuredClone(entity);
+                p.storyboard[sceneIndex].set = entity
+                  ? structuredClone(entity)
+                  : null;
               })
             }
           >
+            <option value="">—</option>
             {locations.map((entity) => (
               <option key={entity.id} value={entity.id}>
                 {entity.name}

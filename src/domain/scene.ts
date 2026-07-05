@@ -4,7 +4,7 @@ import type { Dialogue } from "./dialogue";
 import type { Entity } from "./entity";
 
 export type Scene = {
-  set: Entity;
+  set: Entity | null;
   characters: Entity[];
   props: Entity[];
   dialogue: Dialogue;
