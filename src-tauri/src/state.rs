@@ -200,41 +200,6 @@ fn entity_id(entity: &Entity) -> &str {
     }
 }
 
-fn migrate_legacy(dir: &Path) -> Result<Option<Project>, String> {
-    let legacy = dir.join("ontology.json");
-    if dir.join("ontology").exists() || !legacy.exists() {
-        return Ok(None);
-    }
-    let mut project = Project::default();
-    project.ontology = read_json(&dir.join("ontology.json")).unwrap_or_default();
-    project.resources = read_json(&dir.join("resource.json")).unwrap_or_default();
-    project.storyboard = read_json(&dir.join("storyboard.json")).unwrap_or_default();
-    project.tasks = read_json(&dir.join("task.json")).unwrap_or_default();
-    for name in ["ontology", "resource", "storyboard", "task"] {
-        let path = dir.join(format!("{name}.json"));
-        if path.exists() {
-            let _ = fs::rename(&path, dir.join(format!("{name}.json.bak")));
-        }
-    }
-    Ok(Some(project))
-}
-
-fn persist_all(dir: &Path, project: &Project) -> Result<(), String> {
-    for (id, entity) in &project.ontology {
-        write_json(&dir.join("ontology").join(format!("{id}.json")), entity)?;
-    }
-    for (id, resource) in &project.resources {
-        write_json(
-            &dir.join("resources").join(format!("{id}.meta.json")),
-            resource,
-        )?;
-    }
-    for (id, task) in &project.tasks {
-        write_json(&dir.join("tasks").join(format!("{id}.json")), task)?;
-    }
-    write_board(dir, &project.storyboard)
-}
-
 fn flush_store(store: &mut Store) -> Result<(), String> {
     let dirty: Vec<Dirty> = store.dirty.drain().collect();
     let dir = store.dir.clone();
@@ -534,13 +499,7 @@ pub fn open_project(
     valid_name(&name)?;
     let dir = project_dir(&app, &name)?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let project = match migrate_legacy(&dir)? {
-        Some(project) => {
-            persist_all(&dir, &project)?;
-            project
-        }
-        None => load_project_fs(&dir)?,
-    };
+    let project = load_project_fs(&dir)?;
     flush_now(&state);
     let mut guard = state.0.lock().unwrap();
     *guard = Some(Store {
