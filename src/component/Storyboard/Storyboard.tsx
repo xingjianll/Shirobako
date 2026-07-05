@@ -1,19 +1,61 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { cutsDuration, segmentCount, type Entity, type Scene } from "../../domain";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  cutsDuration,
+  emptyCut,
+  segmentCount,
+  type Entity,
+  type RichText as RichTextValue,
+  type Scene,
+  type Segment,
+} from "../../domain";
+import { useProject } from "../../project-context";
+import { uploadResource } from "../../upload";
 import Player, { buildPlaylist } from "../Player/Player";
 import PictureView from "../PictureView/PictureView";
-import Tap from "../Tap/Tap";
 import RichText from "../RichText/RichText";
+import SceneView from "../SceneView/SceneView";
+import Tap from "../Tap/Tap";
 import "./Storyboard.css";
 
-const HEADERS: [string, string][] = [
-  ["CUT", "カット"],
-  ["PICTURE", "画面"],
-  ["DIALOGUE", "セリフ"],
-  ["ACTION", "アクション"],
-  ["SOUNDEFFECT", "効果音"],
-  ["DUR", "秒"],
+const HEADERS: string[] = [
+  "CUT",
+  "PICTURE",
+  "DIALOGUE",
+  "ACTION",
+  "SOUNDEFFECT",
+  "DUR",
 ];
+
+type SegmentField = "dialogue" | "action" | "soundEffect";
+
+const fieldValue = (segment: Segment, field: SegmentField): RichTextValue => {
+  switch (field) {
+    case "dialogue":
+      return segment.dialogue.text;
+    case "action":
+      return segment.action.description;
+    case "soundEffect":
+      return segment.soundEffect.name;
+  }
+};
+
+const setFieldValue = (
+  segment: Segment,
+  field: SegmentField,
+  value: RichTextValue,
+) => {
+  switch (field) {
+    case "dialogue":
+      segment.dialogue.text = value;
+      break;
+    case "action":
+      segment.action.description = value;
+      break;
+    case "soundEffect":
+      segment.soundEffect.name = value;
+      break;
+  }
+};
 
 const formatSeconds = (seconds: number) => `${seconds.toFixed(1)}s`;
 
@@ -24,13 +66,15 @@ function SlateCell({
   scene,
   sceneIndex,
   rowCount,
+  onOpen,
 }: {
   scene: Scene;
   sceneIndex: number;
   rowCount: number;
+  onOpen: () => void;
 }) {
   return (
-    <td className="slate-cell" rowSpan={rowCount}>
+    <td className="slate-cell" rowSpan={rowCount} onClick={onOpen}>
       <div className="slate-wrap">
         <p className="scene-no">
           SCENE {String(sceneIndex + 1).padStart(2, "0")}
@@ -70,13 +114,43 @@ function SlateCell({
   );
 }
 
-export default function Storyboard({
-  scenes,
-  nav,
+function PictureCell({
+  segment,
+  onUpload,
 }: {
-  scenes: Scene[];
-  nav: ReactNode;
+  segment: Segment;
+  onUpload: (file: File) => void;
 }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  return (
+    <td className="pic-cell">
+      <div className="picture">
+        <PictureView picture={segment.picture} />
+        <button
+          className="pic-upload"
+          onClick={() => inputRef.current?.click()}
+        >
+          ↑
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          className="pic-upload-input"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) onUpload(file);
+            e.target.value = "";
+          }}
+        />
+      </div>
+    </td>
+  );
+}
+
+export default function Storyboard({ nav }: { nav: ReactNode }) {
+  const { project, update } = useProject();
+  const scenes = project.storyboard;
   const totalCuts = scenes.reduce((n, scene) => n + scene.cuts.length, 0);
   const totalTime = scenes.reduce(
     (total, scene) => total + cutsDuration(scene.cuts),
@@ -84,6 +158,83 @@ export default function Storyboard({
   );
   const playlist = useMemo(() => buildPlaylist(scenes), [scenes]);
   const [playerIndex, setPlayerIndex] = useState<number | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [sceneView, setSceneView] = useState<number | null>(null);
+
+  const editableCell = (
+    sceneIndex: number,
+    cutIndex: number,
+    segmentIndex: number,
+    field: SegmentField,
+    segment: Segment,
+  ) => {
+    const key = `${sceneIndex}-${cutIndex}-${segmentIndex}-${field}`;
+    if (editing === key) {
+      return (
+        <td className="cell-editing">
+          <textarea
+            className="cell-edit"
+            autoFocus
+            defaultValue={fieldValue(segment, field)}
+            onBlur={(e) => {
+              const value = e.target.value;
+              update((p) => {
+                setFieldValue(
+                  p.storyboard[sceneIndex].cuts[cutIndex].segments[
+                    segmentIndex
+                  ],
+                  field,
+                  value,
+                );
+              });
+              setEditing(null);
+            }}
+          />
+        </td>
+      );
+    }
+    return (
+      <td className="cell-editable" onClick={() => setEditing(key)}>
+        <RichText text={fieldValue(segment, field)} />
+      </td>
+    );
+  };
+
+  const uploadPicture = async (
+    sceneIndex: number,
+    cutIndex: number,
+    segmentIndex: number,
+    file: File,
+  ) => {
+    const resource = await uploadResource(file);
+    update((p) => {
+      p.resources[resource.id] = resource;
+      p.storyboard[sceneIndex].cuts[cutIndex].segments[segmentIndex].picture = {
+        kind: "image",
+        image: resource.id,
+      };
+    });
+  };
+
+  const hasLocation = Object.values(project.ontology).some(
+    (entity) => entity.kind === "location",
+  );
+
+  const addScene = () =>
+    update((p) => {
+      const location = Object.values(p.ontology).find(
+        (entity) => entity.kind === "location",
+      );
+      if (!location) return;
+      p.storyboard.push({
+        set: structuredClone(location),
+        characters: [],
+        props: [],
+        dialogue: { speaker: "", text: "" },
+        action: { description: "" },
+        cuts: [emptyCut()],
+      });
+    });
 
   const rows: ReactNode[] = [];
   let cutNo = 0;
@@ -117,6 +268,7 @@ export default function Storyboard({
                 scene={scene}
                 sceneIndex={sceneIndex}
                 rowCount={rowCount}
+                onOpen={() => setSceneView(sceneIndex)}
               />
             ) : null}
             {segmentIndex === 0 ? (
@@ -127,20 +279,15 @@ export default function Storyboard({
                 <div className="cd-box">{cutNo}</div>
               </td>
             ) : null}
-            <td className="pic-cell">
-              <div className="picture">
-                <PictureView picture={segment.picture} />
-              </div>
-            </td>
-            <td>
-              <RichText text={segment.dialogue.text} />
-            </td>
-            <td>
-              <RichText text={segment.action.description} />
-            </td>
-            <td>
-              <RichText text={segment.soundEffect.name} />
-            </td>
+            <PictureCell
+              segment={segment}
+              onUpload={(file) =>
+                uploadPicture(sceneIndex, cutIndex, segmentIndex, file)
+              }
+            />
+            {editableCell(sceneIndex, cutIndex, segmentIndex, "dialogue", segment)}
+            {editableCell(sceneIndex, cutIndex, segmentIndex, "action", segment)}
+            {editableCell(sceneIndex, cutIndex, segmentIndex, "soundEffect", segment)}
             <td className="cd dur">
               <div className="cd-box">{segment.duration}</div>
             </td>
@@ -167,10 +314,9 @@ export default function Storyboard({
         <thead>
           <tr>
             <th className="th-blank" />
-            {HEADERS.map(([en, jp]) => (
+            {HEADERS.map((en) => (
               <th key={en}>
                 {en}
-                <span className="jp">{jp}</span>
                 {en === "PICTURE" ? (
                   <button
                     className="pic-play"
@@ -188,9 +334,20 @@ export default function Storyboard({
 
       <footer className="masthead">
         {nav}
-        <p className="mast-total">
-          {scenes.length} scenes · {totalCuts} cuts · {formatSeconds(totalTime)}
-        </p>
+        <div className="mast-right">
+          <button
+            className="save-btn"
+            disabled={!hasLocation}
+            title={hasLocation ? undefined : "Create a location entity first"}
+            onClick={addScene}
+          >
+            + SCENE
+          </button>
+          <p className="mast-total">
+            {scenes.length} scenes · {totalCuts} cuts ·{" "}
+            {formatSeconds(totalTime)}
+          </p>
+        </div>
       </footer>
 
       {playerIndex !== null ? (
@@ -199,6 +356,10 @@ export default function Storyboard({
           initialIndex={playerIndex}
           onClose={() => setPlayerIndex(null)}
         />
+      ) : null}
+
+      {sceneView !== null ? (
+        <SceneView sceneIndex={sceneView} onClose={() => setSceneView(null)} />
       ) : null}
     </main>
   );

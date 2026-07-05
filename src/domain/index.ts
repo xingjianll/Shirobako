@@ -5,6 +5,7 @@ export * from "./dialogue";
 export * from "./duration";
 export * from "./entity";
 export * from "./picture";
+export * from "./project";
 export * from "./resource";
 export * from "./rich-text";
 export * from "./scene";

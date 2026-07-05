@@ -86,6 +86,22 @@ body {
   color: var(--muted);
 }
 
+.section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  padding: 9px 28px 8px;
+  background: var(--wash);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  border-top: var(--hairline);
+  border-bottom: var(--hairline);
+}
+
+
 .pic-play {
   position: absolute;
   right: 10px;
@@ -163,14 +179,6 @@ body {
   border-bottom: 0;
 }
 
-.jp {
-  display: block;
-  margin-top: 3px;
-  font-size: 9px;
-  font-weight: 500;
-  letter-spacing: 0.3em;
-  opacity: 0.62;
-}
 
 .board td.slate-cell {
   height: 1px;
@@ -357,3 +365,62 @@ tr:first-child .scene-no {
   object-fit: cover;
 }
 
+
+.board .slate-cell {
+  cursor: pointer;
+}
+
+.cell-editable {
+  cursor: text;
+}
+
+.board .cell-editing {
+  padding: 0;
+}
+
+.cell-edit {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 0;
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+  background: var(--paper);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink);
+  resize: none;
+}
+
+.pic-upload {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: var(--hairline);
+  background: var(--paper);
+  color: var(--accent);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.pic-upload-input {
+  display: none;
+}
+
+.picture {
+  position: relative;
+}
+
+.mast-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}

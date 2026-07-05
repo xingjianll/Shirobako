@@ -3,17 +3,21 @@ import "./Nav.css";
 export type Page = "storyboard" | "ontology" | "resources";
 
 const PAGES: [Page, string][] = [
-  ["storyboard", "絵コンテ STORYBOARD"],
-  ["ontology", "オントロジー ONTOLOGY"],
-  ["resources", "素材 RESOURCES"],
+  ["storyboard", "STORYBOARD"],
+  ["ontology", "ONTOLOGY"],
+  ["resources", "RESOURCES"],
 ];
 
 export default function Nav({
   page,
   onNavigate,
+  dirty,
+  onSave,
 }: {
   page: Page;
   onNavigate: (page: Page) => void;
+  dirty: boolean;
+  onSave: () => void;
 }) {
   return (
     <nav className="page-nav">
@@ -26,6 +30,9 @@ export default function Nav({
           {label}
         </button>
       ))}
+      <button className="save-btn" disabled={!dirty} onClick={onSave}>
+        SAVE
+      </button>
     </nav>
   );
 }

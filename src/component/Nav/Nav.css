@@ -19,3 +19,22 @@
 .page-link-active {
   color: var(--accent);
 }
+
+.save-btn {
+  margin-left: 10px;
+  padding: 3px 12px;
+  border: var(--hairline);
+  background: var(--paper);
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.save-btn:disabled {
+  color: color-mix(in oklch, var(--muted) 55%, white);
+  border-color: color-mix(in oklch, var(--rule) 35%, white);
+  cursor: default;
+}

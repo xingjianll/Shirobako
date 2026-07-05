@@ -1,43 +1,22 @@
 import type { ReactNode } from "react";
-import type { Resource } from "../../domain";
+import { useProject } from "../../project-context";
+import ResourceCard from "../ResourceCard/ResourceCard";
 import Tap from "../Tap/Tap";
 import "../Storyboard/Storyboard.css";
 import "./Resources.css";
 
-export default function Resources({
-  resources,
-  nav,
-}: {
-  resources: Resource[];
-  nav: ReactNode;
-}) {
+export default function Resources({ nav }: { nav: ReactNode }) {
+  const { project } = useProject();
+  const resources = Object.values(project.resources);
   return (
     <main className="sheet">
       <Tap />
-      <table className="board">
-        <colgroup>
-          <col className="col-res-id" />
-          <col />
-        </colgroup>
-        <thead>
-          <tr>
-            <th>
-              ID<span className="jp">識別子</span>
-            </th>
-            <th>
-              PATH<span className="jp">パス</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {resources.map((resource) => (
-            <tr key={resource.id}>
-              <td className="res-id-cell">{resource.id}</td>
-              <td className="res-path-cell">{resource.path}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <h2 className="section-head">ASSETS</h2>
+      <div className="resource-grid">
+        {resources.map((resource) => (
+          <ResourceCard key={resource.id} resource={resource} />
+        ))}
+      </div>
       <footer className="masthead">
         {nav}
         <p className="mast-total">{resources.length} resources</p>

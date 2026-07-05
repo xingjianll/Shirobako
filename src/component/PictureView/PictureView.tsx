@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Picture, ResourceId } from "../../domain";
-import { resourcePath } from "../../sample-resources";
+import { resourceUrl, useProject } from "../../project-context";
 
 const SHOT_WIDTH = 1280;
 const SHOT_HEIGHT = 720;
@@ -50,11 +50,11 @@ const hasLight = (world: THREE.Object3D): boolean => {
   return found;
 };
 
-const renderShot = (world: ResourceId): Promise<string> => {
-  let shot = shotCache.get(world);
+const renderShot = (url: string): Promise<string> => {
+  let shot = shotCache.get(url);
   if (!shot) {
     shot = (async () => {
-      const root = await loadWorld(resourcePath(world));
+      const root = await loadWorld(url);
       const scene =
         root instanceof THREE.Scene ? root : new THREE.Scene().add(root);
       if (!hasLight(scene)) {
@@ -81,17 +81,20 @@ const renderShot = (world: ResourceId): Promise<string> => {
         renderer.dispose();
       }
     })();
-    shotCache.set(world, shot);
-    shot.catch(() => shotCache.delete(world));
+    shotCache.set(url, shot);
+    shot.catch(() => shotCache.delete(url));
   }
   return shot;
 };
 
 function SceneShot({ world }: { world: ResourceId }) {
+  const handle = useProject();
   const [src, setSrc] = useState<string | null>(null);
+  const url = resourceUrl(handle, world);
   useEffect(() => {
+    if (!url) return;
     let alive = true;
-    renderShot(world)
+    renderShot(url)
       .then((url) => {
         if (alive) setSrc(url);
       })
@@ -99,14 +102,17 @@ function SceneShot({ world }: { world: ResourceId }) {
     return () => {
       alive = false;
     };
-  }, [world]);
+  }, [url]);
   return src ? <img src={src} alt="" /> : null;
 }
 
 export default function PictureView({ picture }: { picture: Picture }) {
+  const handle = useProject();
   switch (picture.kind) {
-    case "image":
-      return picture.image ? <img src={resourcePath(picture.image)} alt="" /> : null;
+    case "image": {
+      const url = picture.image ? resourceUrl(handle, picture.image) : "";
+      return url ? <img src={url} alt="" /> : null;
+    }
     case "sceneShot":
       return picture.sceneShot ? <SceneShot world={picture.sceneShot} /> : null;
   }

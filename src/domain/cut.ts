@@ -2,6 +2,19 @@ import type { Background } from "./background";
 import type { Duration } from "./duration";
 import type { Segment } from "./segment";
 
+export const emptySegment = (): Segment => ({
+  picture: { kind: "image", image: "" },
+  action: { description: "" },
+  dialogue: { speaker: "", text: "" },
+  soundEffect: { name: "", assetPath: "" },
+  duration: 1,
+});
+
+export const emptyCut = (): Cut => ({
+  background: { imagePath: "" },
+  segments: [emptySegment()],
+});
+
 export type Cut = {
   background: Background;
   segments: Segment[];

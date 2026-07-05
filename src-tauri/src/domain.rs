@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 pub type RichText = String;
@@ -97,4 +99,12 @@ pub struct Scene {
     pub dialogue: Dialogue,
     pub action: Action,
     pub cuts: Vec<Cut>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Project {
+    pub ontology: BTreeMap<EntityId, Entity>,
+    pub resources: BTreeMap<ResourceId, Resource>,
+    pub storyboard: Vec<Scene>,
 }
