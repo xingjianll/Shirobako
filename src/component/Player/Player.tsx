@@ -25,14 +25,12 @@ export const buildPlaylist = (cuts: Cut[]): PlaylistItem[] => {
 export default function Player({
   playlist,
   initialIndex,
-  dir,
   resources,
   ontology,
   onClose,
 }: {
   playlist: PlaylistItem[];
   initialIndex: number;
-  dir: string;
   resources: ResourceMap;
   ontology: Ontology;
   onClose: () => void;
@@ -78,11 +76,7 @@ export default function Player({
       <div className="player-box" onClick={(e) => e.stopPropagation()}>
         <div className="player-stage">
           <div className="stage-card">
-            <PictureView
-              picture={segment.picture}
-              dir={dir}
-              resources={resources}
-            />
+            <PictureView picture={segment.picture} resources={resources} />
           </div>
           <div className="stage-chip">CUT {cutNo}</div>
           {segment.dialogue.text ? (

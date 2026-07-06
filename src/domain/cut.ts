@@ -1,8 +1,27 @@
 import type { Background } from "./background";
-import type { Duration } from "./duration";
-import type { Segment } from "./segment";
+import type { Picture } from "./picture";
+import type { RichText } from "./rich-text";
+import type { SoundEffect } from "./sound-effect";
 
 export type CutId = string;
+
+export type Duration = number;
+
+export type Action = {
+  description: RichText;
+};
+
+export type Dialogue = {
+  text: RichText;
+};
+
+export type Segment = {
+  picture: Picture;
+  action: Action;
+  dialogue: Dialogue;
+  soundEffect: SoundEffect;
+  duration: Duration;
+};
 
 export type Cut = {
   id: CutId;
@@ -17,7 +36,7 @@ export const newCutId = (): CutId => `c${Date.now().toString(36)}${random()}`;
 export const emptySegment = (): Segment => ({
   picture: { kind: "image", image: "" },
   action: { description: "" },
-  dialogue: { speaker: "", text: "" },
+  dialogue: { text: "" },
   soundEffect: { name: "", assetPath: "" },
   duration: 1,
 });

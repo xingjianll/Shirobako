@@ -73,15 +73,6 @@ textarea.scene-input {
   line-height: 1.55;
 }
 
-.scene-dialogue {
-  display: grid;
-  gap: 8px;
-}
-
-.scene-speaker {
-  max-width: 220px;
-}
-
 .scene-chips {
   display: flex;
   flex-wrap: wrap;

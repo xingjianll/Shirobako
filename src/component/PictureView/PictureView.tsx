@@ -1,52 +1,39 @@
 import { useEffect, useState } from "react";
-import type { Picture, ResourceId } from "../../domain";
-import { renderShot, resourceUrl, type ResourceMap } from "../../preview";
+import type { Picture, Resource } from "../../domain";
+import {
+  isWorld,
+  renderShot,
+  resourcePreviewUrl,
+  type ResourceMap,
+} from "../../preview";
 
-function SceneShot({
-  world,
-  dir,
-  resources,
-}: {
-  world: ResourceId;
-  dir: string;
-  resources: ResourceMap;
-}) {
+function ResourceImage({ resource }: { resource: Resource }) {
   const [src, setSrc] = useState<string | null>(null);
-  const url = resourceUrl(dir, resources, world);
   useEffect(() => {
-    if (!url) return;
     let alive = true;
-    renderShot(url)
-      .then((rendered) => {
-        if (alive) setSrc(rendered);
+    const source = isWorld(resource.path)
+      ? renderShot(resource)
+      : resourcePreviewUrl(resource);
+    source
+      .then((url) => {
+        if (alive && url) setSrc(url);
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [url]);
+  }, [resource.id, resource.path]);
   return src ? <img src={src} alt="" /> : null;
 }
 
 export default function PictureView({
   picture,
-  dir,
   resources,
 }: {
   picture: Picture;
-  dir: string;
   resources: ResourceMap;
 }) {
-  switch (picture.kind) {
-    case "image": {
-      const url = picture.image
-        ? resourceUrl(dir, resources, picture.image)
-        : "";
-      return url ? <img src={url} alt="" /> : null;
-    }
-    case "sceneShot":
-      return picture.sceneShot ? (
-        <SceneShot world={picture.sceneShot} dir={dir} resources={resources} />
-      ) : null;
-  }
+  const id = picture.kind === "image" ? picture.image : picture.sceneShot;
+  const resource = id ? resources[id] : undefined;
+  return resource ? <ResourceImage resource={resource} /> : null;
 }

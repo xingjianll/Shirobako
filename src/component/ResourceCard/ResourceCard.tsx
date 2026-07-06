@@ -8,12 +8,10 @@ const isWorld = (path: string) => /\.(json|glb|gltf)$/.test(path);
 
 export default function ResourceCard({
   resource,
-  dir,
   resources,
   onChanged,
 }: {
   resource: Resource;
-  dir: string;
   resources: ResourceMap;
   onChanged: () => void;
 }) {
@@ -26,7 +24,6 @@ export default function ResourceCard({
               ? { kind: "sceneShot", sceneShot: resource.id }
               : { kind: "image", image: resource.id }
           }
-          dir={dir}
           resources={resources}
         />
       </div>

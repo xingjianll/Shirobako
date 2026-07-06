@@ -61,11 +61,11 @@ function App() {
 
   switch (page) {
     case "storyboard":
-      return <Storyboard dir={opened.dir} version={version} nav={nav} />;
+      return <Storyboard version={version} nav={nav} />;
     case "ontology":
-      return <Ontology dir={opened.dir} version={version} nav={nav} />;
+      return <Ontology version={version} nav={nav} />;
     case "resources":
-      return <Resources dir={opened.dir} version={version} nav={nav} />;
+      return <Resources version={version} nav={nav} />;
     case "tasks":
       return <Tasks version={version} nav={nav} />;
   }

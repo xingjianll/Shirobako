@@ -1,41 +1,104 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { api } from "./api";
 import type { Entity, Resource, ResourceId } from "./domain";
-import { packRects } from "./pack";
-
-export type Preview = {
-  preview: () => Promise<string>;
-};
 
 export type ResourceMap = Record<ResourceId, Resource>;
 
-export const resourceUrl = (
-  dir: string,
-  resources: ResourceMap,
-  id: ResourceId,
-): string => {
-  const resource = resources[id];
-  if (!resource) return "";
-  return resource.path.startsWith("resources/")
-    ? convertFileSrc(`${dir}/${resource.path}`)
-    : resource.path;
+export const isWorld = (path: string) => /\.(json|glb|gltf)$/.test(path);
+
+const MIME_TYPES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+  svg: "image/svg+xml",
+  json: "application/json",
+  glb: "model/gltf-binary",
+  gltf: "model/gltf+json",
+};
+
+const mimeFor = (path: string): string => {
+  const extension = path.split(".").pop()?.toLowerCase() ?? "";
+  return MIME_TYPES[extension] ?? "application/octet-stream";
+};
+
+const toBlobUrl = (bytes: ArrayBuffer, type: string): string =>
+  URL.createObjectURL(new Blob([bytes], { type }));
+
+const fileCache = new Map<ResourceId, Promise<string>>();
+
+export const resourceFileUrl = (resource: Resource): Promise<string> => {
+  let url = fileCache.get(resource.id);
+  if (!url) {
+    url = api
+      .readResource(resource.id)
+      .then((bytes) => toBlobUrl(bytes, mimeFor(resource.path)));
+    fileCache.set(resource.id, url);
+    url.catch(() => fileCache.delete(resource.id));
+  }
+  return url;
+};
+
+const previewCache = new Map<string, Promise<string>>();
+
+export const resourcePreviewUrl = (resource: Resource): Promise<string> => {
+  const key = `r:${resource.id}`;
+  let url = previewCache.get(key);
+  if (!url) {
+    url = api
+      .previewResource(resource.id)
+      .then((bytes) => toBlobUrl(bytes, mimeFor(resource.path)));
+    previewCache.set(key, url);
+    url.catch(() => previewCache.delete(key));
+  }
+  return url;
+};
+
+export const entityPreviewKey = (entity: Entity): string =>
+  `e:${entity.id}:${entity.resources.join(",")}`;
+
+export const entityPreviewUrl = (entity: Entity): Promise<string> => {
+  const key = entityPreviewKey(entity);
+  let url = previewCache.get(key);
+  if (!url) {
+    url = api
+      .previewEntity(entity.id)
+      .then((bytes) => toBlobUrl(bytes, "image/png"));
+    previewCache.set(key, url);
+    url.catch(() => previewCache.delete(key));
+  }
+  return url;
+};
+
+const toBase64 = (bytes: ArrayBuffer): string => {
+  const view = new Uint8Array(bytes);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let offset = 0; offset < view.length; offset += chunk) {
+    binary += String.fromCharCode(...view.subarray(offset, offset + chunk));
+  }
+  return btoa(binary);
+};
+
+export const entityPreviewDataUrl = async (entity: Entity): Promise<string> => {
+  const bytes = await api.previewEntity(entity.id);
+  return `data:image/png;base64,${toBase64(bytes)}`;
 };
 
 const SHOT_WIDTH = 1280;
 const SHOT_HEIGHT = 720;
-const TILE = 320;
-
-export const isWorld = (path: string) => /\.(json|glb|gltf)$/.test(path);
 
 const shotCache = new Map<string, Promise<string>>();
 
-const loadWorld = async (path: string): Promise<THREE.Object3D> => {
-  if (path.endsWith(".glb") || path.endsWith(".gltf")) {
-    const gltf = await new GLTFLoader().loadAsync(path);
+const loadWorld = async (resource: Resource): Promise<THREE.Object3D> => {
+  const url = await resourceFileUrl(resource);
+  if (resource.path.endsWith(".glb") || resource.path.endsWith(".gltf")) {
+    const gltf = await new GLTFLoader().loadAsync(url);
     return gltf.scene;
   }
-  return new THREE.ObjectLoader().loadAsync(path);
+  return new THREE.ObjectLoader().loadAsync(url);
 };
 
 const findCamera = (world: THREE.Object3D): THREE.Camera | null => {
@@ -71,11 +134,11 @@ const hasLight = (world: THREE.Object3D): boolean => {
   return found;
 };
 
-export const renderShot = (url: string): Promise<string> => {
-  let shot = shotCache.get(url);
+export const renderShot = (resource: Resource): Promise<string> => {
+  let shot = shotCache.get(resource.id);
   if (!shot) {
     shot = (async () => {
-      const root = await loadWorld(url);
+      const root = await loadWorld(resource);
       const scene =
         root instanceof THREE.Scene ? root : new THREE.Scene().add(root);
       if (!hasLight(scene)) {
@@ -102,82 +165,8 @@ export const renderShot = (url: string): Promise<string> => {
         renderer.dispose();
       }
     })();
-    shotCache.set(url, shot);
-    shot.catch(() => shotCache.delete(url));
+    shotCache.set(resource.id, shot);
+    shot.catch(() => shotCache.delete(resource.id));
   }
   return shot;
 };
-
-const loadImage = (src: string): Promise<HTMLImageElement | null> =>
-  new Promise((resolve) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = src;
-  });
-
-export const resourcePreview = (
-  dir: string,
-  resources: ResourceMap,
-  resource: Resource,
-): Preview => ({
-  preview: async () => {
-    const url = resourceUrl(dir, resources, resource.id);
-    if (!url) return "";
-    return isWorld(resource.path) ? renderShot(url) : url;
-  },
-});
-
-export const entityPreview = (
-  dir: string,
-  resources: ResourceMap,
-  entity: Entity,
-): Preview => ({
-  preview: async () => {
-    const linked = entity.resources
-      .map((id) => resources[id])
-      .filter((resource) => resource !== undefined);
-    const urls = await Promise.all(
-      linked.map((resource) =>
-        resourcePreview(dir, resources, resource).preview(),
-      ),
-    );
-    const images = (
-      await Promise.all(urls.filter(Boolean).map(loadImage))
-    ).filter((image): image is HTMLImageElement => image !== null);
-
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return "";
-
-    if (images.length === 0) {
-      canvas.width = 640;
-      canvas.height = 360;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "#1132f5";
-      ctx.font = "600 28px Avenir Next, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(entity.name, canvas.width / 2, canvas.height / 2);
-      return canvas.toDataURL("image/png");
-    }
-
-    const sizes = images.map((image) => {
-      const scale = TILE / Math.max(image.naturalWidth, image.naturalHeight, 1);
-      return {
-        width: Math.max(1, Math.round(image.naturalWidth * scale)),
-        height: Math.max(1, Math.round(image.naturalHeight * scale)),
-      };
-    });
-    const packing = packRects(sizes);
-    canvas.width = packing.width;
-    canvas.height = packing.height;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    packing.boxes.forEach((box, index) => {
-      if (box) ctx.drawImage(images[index], box.x, box.y, box.width, box.height);
-    });
-    return canvas.toDataURL("image/png");
-  },
-});

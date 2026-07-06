@@ -21,7 +21,11 @@ import {
   type SceneId,
   type Segment,
 } from "../../domain";
-import { entityPreview, type ResourceMap } from "../../preview";
+import {
+  entityPreviewKey,
+  entityPreviewUrl,
+  type ResourceMap,
+} from "../../preview";
 import { uploadResource } from "../../upload";
 import Player, { buildPlaylist } from "../Player/Player";
 import PictureView from "../PictureView/PictureView";
@@ -77,20 +81,11 @@ const withFieldValue = (
 
 const formatSeconds = (seconds: number) => `${seconds.toFixed(1)}s`;
 
-function SlatePreview({
-  entity,
-  dir,
-  resources,
-}: {
-  entity: Entity;
-  dir: string;
-  resources: ResourceMap;
-}) {
+function SlatePreview({ entity }: { entity: Entity }) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
-    entityPreview(dir, resources, entity)
-      .preview()
+    entityPreviewUrl(entity)
       .then((url) => {
         if (alive && url) setSrc(url);
       })
@@ -98,7 +93,7 @@ function SlatePreview({
     return () => {
       alive = false;
     };
-  }, [dir, entity.id, entity.resources.join(",")]);
+  }, [entityPreviewKey(entity)]);
   return src ? (
     <div className="slate-preview">
       <img src={src} alt="" />
@@ -112,8 +107,6 @@ function SlateCell({
   sceneNumber,
   rowCount,
   ontology,
-  dir,
-  resources,
   onOpen,
 }: {
   scene: Scene;
@@ -121,8 +114,6 @@ function SlateCell({
   sceneNumber: number;
   rowCount: number;
   ontology: Ontology;
-  dir: string;
-  resources: ResourceMap;
   onOpen: () => void;
 }) {
   const set = scene.set ? ontology[scene.set] : undefined;
@@ -139,7 +130,7 @@ function SlateCell({
             <div className="slate-body">
               <h2 className="scene-title">{set ? set.name : "—"}</h2>
               {set && set.resources.length > 0 ? (
-                <SlatePreview entity={set} dir={dir} resources={resources} />
+                <SlatePreview entity={set} />
               ) : null}
               <dl className="meta">
                 <div>
@@ -174,12 +165,10 @@ function SlateCell({
 
 function PictureCell({
   segment,
-  dir,
   resources,
   onUpload,
 }: {
   segment: Segment;
-  dir: string;
   resources: ResourceMap;
   onUpload: (file: File) => void;
 }) {
@@ -187,7 +176,7 @@ function PictureCell({
   return (
     <td className="pic-cell">
       <div className="picture">
-        <PictureView picture={segment.picture} dir={dir} resources={resources} />
+        <PictureView picture={segment.picture} resources={resources} />
         <button
           className="pic-upload"
           onClick={() => inputRef.current?.click()}
@@ -211,11 +200,9 @@ function PictureCell({
 }
 
 export default function Storyboard({
-  dir,
   version,
   nav,
 }: {
-  dir: string;
   version: number;
   nav: ReactNode;
 }) {
@@ -291,7 +278,7 @@ export default function Storyboard({
         set: null,
         characters: [],
         props: [],
-        dialogue: { speaker: "", text: "" },
+        dialogue: { text: "" },
         action: { description: "" },
         cuts: [cut.id],
       },
@@ -433,8 +420,6 @@ export default function Storyboard({
                 sceneNumber={sceneIndex + 1}
                 rowCount={rowCount}
                 ontology={ontology}
-                dir={dir}
-                resources={resources}
                 onOpen={() => setSceneView(scene.id)}
               />
             ) : null}
@@ -453,7 +438,6 @@ export default function Storyboard({
             ) : null}
             <PictureCell
               segment={segment}
-              dir={dir}
               resources={resources}
               onUpload={(file) => uploadPicture(cut, segmentIndex, file)}
             />
@@ -535,7 +519,6 @@ export default function Storyboard({
         <Player
           playlist={playlist}
           initialIndex={playerIndex}
-          dir={dir}
           resources={resources}
           ontology={ontology}
           onClose={() => setPlayerIndex(null)}
@@ -556,8 +539,6 @@ export default function Storyboard({
         <GenerateView
           cuts={selectedCuts}
           ontology={ontology}
-          resources={resources}
-          dir={dir}
           onClose={() => setGenOpen(false)}
         />
       ) : null}

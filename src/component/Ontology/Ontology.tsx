@@ -29,11 +29,9 @@ const newEntityId = (kind: Entity["kind"], existing: EntityId[]): EntityId => {
 };
 
 export default function Ontology({
-  dir,
   version,
   nav,
 }: {
-  dir: string;
   version: number;
   nav: ReactNode;
 }) {
@@ -197,7 +195,6 @@ export default function Ontology({
                     <ResourceCard
                       key={resource.id}
                       resource={resource}
-                      dir={dir}
                       resources={resources}
                       onChanged={load}
                     />

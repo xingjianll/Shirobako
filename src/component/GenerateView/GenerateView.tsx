@@ -7,7 +7,7 @@ import {
   type Cut,
   type Entity,
 } from "../../domain";
-import { entityPreview, type ResourceMap } from "../../preview";
+import { entityPreviewDataUrl } from "../../preview";
 import type { Ontology } from "../RichText/RichText";
 import "./GenerateView.css";
 
@@ -15,7 +15,6 @@ const collectEntityIds = (cut: Cut): string[] => {
   const ids: string[] = [];
   for (const segment of cut.segments) {
     const texts = [
-      segment.dialogue.speaker,
       segment.dialogue.text,
       segment.action.description,
       segment.soundEffect.name,
@@ -32,14 +31,10 @@ const collectEntityIds = (cut: Cut): string[] => {
 export default function GenerateView({
   cuts,
   ontology,
-  resources,
-  dir,
   onClose,
 }: {
   cuts: Cut[];
   ontology: Ontology;
-  resources: ResourceMap;
-  dir: string;
   onClose: () => void;
 }) {
   const [previews, setPreviews] = useState<Record<string, string>>({});
@@ -85,8 +80,7 @@ export default function GenerateView({
   useEffect(() => {
     let alive = true;
     closure.forEach((entity) => {
-      entityPreview(dir, resources, entity)
-        .preview()
+      entityPreviewDataUrl(entity)
         .then((url) => {
           if (alive && url)
             setPreviews((prev) => ({ ...prev, [entity.id]: url }));
@@ -96,7 +90,7 @@ export default function GenerateView({
     return () => {
       alive = false;
     };
-  }, [closure, dir, resources]);
+  }, [closure]);
 
   const generate = async () => {
     setBusy(true);

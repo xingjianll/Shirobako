@@ -2,52 +2,59 @@ use std::sync::{Arc, Mutex};
 
 use tauri::Manager;
 
+pub mod command;
 pub mod domain;
 pub mod generation;
-pub mod state;
+pub mod pack;
+pub mod persist;
+pub mod preview;
+pub mod store;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            app.manage(state::AppState(Arc::new(Mutex::new(None))));
+            app.manage(store::AppState(Arc::new(Mutex::new(None))));
             Ok(())
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { .. } = event {
-                let app_state = window.state::<state::AppState>();
-                state::flush_now(&app_state);
+                let app_state = window.state::<store::AppState>();
+                store::flush_now(&app_state);
             }
         })
         .invoke_handler(tauri::generate_handler![
-            state::list_projects,
-            state::create_project,
-            state::delete_project,
-            state::open_project,
-            state::get_ontology,
-            state::get_resources,
-            state::get_scenes,
-            state::get_cuts,
-            state::get_storyboard,
-            state::get_tasks,
-            state::create_entity,
-            state::update_entity,
-            state::delete_entity,
-            state::upload_resource,
-            state::update_resource,
-            state::delete_resource,
-            state::create_scene,
-            state::update_scene,
-            state::delete_scene,
-            state::update_storyboard,
-            state::create_cut,
-            state::update_cut,
-            state::delete_cut,
-            state::create_task,
-            state::update_task,
-            state::undo,
-            state::redo,
+            command::project::list_projects,
+            command::project::create_project,
+            command::project::delete_project,
+            command::project::open_project,
+            command::entity::get_ontology,
+            command::entity::create_entity,
+            command::entity::update_entity,
+            command::entity::delete_entity,
+            command::resource::get_resources,
+            command::resource::upload_resource,
+            command::resource::update_resource,
+            command::resource::delete_resource,
+            command::resource::read_resource,
+            command::preview::preview_resource,
+            command::preview::preview_entity,
+            command::scene::get_scenes,
+            command::scene::create_scene,
+            command::scene::update_scene,
+            command::scene::delete_scene,
+            command::cut::get_cuts,
+            command::cut::create_cut,
+            command::cut::update_cut,
+            command::cut::delete_cut,
+            command::storyboard::get_storyboard,
+            command::storyboard::update_storyboard,
+            command::task::get_tasks,
+            command::task::create_task,
+            command::task::update_task,
+            command::history::undo,
+            command::history::redo,
             generation::submit_generation,
             generation::query_generation
         ])

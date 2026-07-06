@@ -7,11 +7,9 @@ import "../Storyboard/Storyboard.css";
 import "./Resources.css";
 
 export default function Resources({
-  dir,
   version,
   nav,
 }: {
-  dir: string;
   version: number;
   nav: ReactNode;
 }) {
@@ -35,7 +33,6 @@ export default function Resources({
           <ResourceCard
             key={resource.id}
             resource={resource}
-            dir={dir}
             resources={resources}
             onChanged={load}
           />

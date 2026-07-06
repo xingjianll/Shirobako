@@ -123,31 +123,17 @@ export default function SceneView({
 
         <div className="scene-field">
           <p className="scene-label">DIALOGUE</p>
-          <div className="scene-dialogue">
-            <input
-              className="scene-input scene-speaker"
-              key={`speaker-${scene.dialogue.speaker}`}
-              defaultValue={scene.dialogue.speaker}
-              placeholder="speaker"
-              onBlur={(e) => {
-                if (e.target.value !== scene.dialogue.speaker)
-                  commit((s) => {
-                    s.dialogue.speaker = e.target.value;
-                  });
-              }}
-            />
-            <textarea
-              className="scene-input"
-              key={`text-${scene.dialogue.text}`}
-              defaultValue={scene.dialogue.text}
-              onBlur={(e) => {
-                if (e.target.value !== scene.dialogue.text)
-                  commit((s) => {
-                    s.dialogue.text = e.target.value;
-                  });
-              }}
-            />
-          </div>
+          <textarea
+            className="scene-input"
+            key={`text-${scene.dialogue.text}`}
+            defaultValue={scene.dialogue.text}
+            onBlur={(e) => {
+              if (e.target.value !== scene.dialogue.text)
+                commit((s) => {
+                  s.dialogue.text = e.target.value;
+                });
+            }}
+          />
         </div>
 
         <div className="scene-field">

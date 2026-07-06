@@ -35,6 +35,12 @@ export const api = {
   updateResource: (resource: Resource) =>
     invoke<void>("update_resource", { resource }),
   deleteResource: (id: ResourceId) => invoke<void>("delete_resource", { id }),
+  readResource: (id: ResourceId) =>
+    invoke<ArrayBuffer>("read_resource", { id }),
+  previewResource: (id: ResourceId) =>
+    invoke<ArrayBuffer>("preview_resource", { id }),
+  previewEntity: (id: EntityId) =>
+    invoke<ArrayBuffer>("preview_entity", { id }),
 
   createScene: (scene: Scene, cuts: Cut[]) =>
     invoke<void>("create_scene", { scene, cuts }),

@@ -1,6 +1,4 @@
-import type { Action } from "./action";
-import type { CutId } from "./cut";
-import type { Dialogue } from "./dialogue";
+import type { Action, CutId, Dialogue } from "./cut";
 import type { EntityId } from "./entity";
 
 export type SceneId = string;
