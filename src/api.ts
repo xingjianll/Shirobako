@@ -26,6 +26,8 @@ export const api = {
   getScenes: () => invoke<Record<SceneId, Scene>>("get_scenes"),
   getCuts: () => invoke<Record<CutId, Cut>>("get_cuts"),
   getStoryboard: () => invoke<SceneId[]>("get_storyboard"),
+  getStyle: () => invoke<string>("get_style"),
+  updateStyle: (style: string) => invoke<void>("update_style", { style }),
   getTasks: () => invoke<Record<TaskId, Task>>("get_tasks"),
 
   createEntity: (entity: Entity) => invoke<void>("create_entity", { entity }),

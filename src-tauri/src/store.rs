@@ -36,6 +36,10 @@ pub enum Change {
         before: Vec<SceneId>,
         after: Vec<SceneId>,
     },
+    Style {
+        before: String,
+        after: String,
+    },
 }
 
 pub type Transaction = Vec<Change>;
@@ -48,6 +52,7 @@ pub enum Dirty {
     Cut(CutId),
     Task(String),
     Storyboard,
+    Style,
 }
 
 pub struct Store {
@@ -102,6 +107,7 @@ fn dirty_for(change: &Change) -> Dirty {
         Change::Scene { id, .. } => Dirty::Scene(id.clone()),
         Change::Cut { id, .. } => Dirty::Cut(id.clone()),
         Change::Storyboard { .. } => Dirty::Storyboard,
+        Change::Style { .. } => Dirty::Style,
     }
 }
 
@@ -141,6 +147,13 @@ fn apply(project: &mut Project, change: &Change, backwards: bool) {
         }
         Change::Storyboard { before, after } => {
             project.storyboard = if backwards {
+                before.clone()
+            } else {
+                after.clone()
+            };
+        }
+        Change::Style { before, after } => {
+            project.style = if backwards {
                 before.clone()
             } else {
                 after.clone()
@@ -234,6 +247,9 @@ fn flush_store(store: &mut Store) -> Result<(), String> {
                 &persist::storyboard_path(&dir),
                 &store.project.storyboard,
             )?,
+            Dirty::Style => {
+                persist::write_json(&persist::style_path(&dir), &store.project.style)?
+            }
         }
     }
     store.first_dirty = None;

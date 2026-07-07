@@ -76,6 +76,10 @@ pub fn storyboard_path(dir: &Path) -> PathBuf {
     dir.join("storyboard.json")
 }
 
+pub fn style_path(dir: &Path) -> PathBuf {
+    dir.join("style.json")
+}
+
 fn json_entries(dir: &Path) -> Result<Vec<PathBuf>, String> {
     if !dir.exists() {
         return Ok(Vec::new());
@@ -135,6 +139,11 @@ pub fn load_project(dir: &Path) -> Result<Project, String> {
             .into_iter()
             .filter(|id| project.scenes.contains_key(id))
             .collect();
+    }
+
+    let style = style_path(dir);
+    if style.exists() {
+        project.style = read_json(&style)?;
     }
 
     Ok(project)

@@ -17,5 +17,7 @@ pub struct Project {
     pub cuts: BTreeMap<CutId, Cut>,
     pub storyboard: Vec<SceneId>,
     #[serde(default)]
+    pub style: String,
+    #[serde(default)]
     pub tasks: BTreeMap<TaskId, Task>,
 }

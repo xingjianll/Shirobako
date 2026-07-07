@@ -29,6 +29,8 @@ pub fn run() {
             command::project::create_project,
             command::project::delete_project,
             command::project::open_project,
+            command::project::get_style,
+            command::project::update_style,
             command::entity::get_ontology,
             command::entity::create_entity,
             command::entity::update_entity,

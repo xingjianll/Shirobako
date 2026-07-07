@@ -4,13 +4,24 @@ use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
 use crate::persist;
-use crate::store::{flush_now, AppState, Store};
+use crate::store::{flush_now, mutate, with_store, AppState, Change, Store};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenedProject {
     pub name: String,
     pub dir: String,
+}
+
+#[tauri::command]
+pub fn get_style(state: tauri::State<AppState>) -> Result<String, String> {
+    with_store(&state, |store| Ok(store.project.style.clone()))
+}
+
+#[tauri::command]
+pub fn update_style(state: tauri::State<AppState>, style: String) -> Result<(), String> {
+    let before = with_store(&state, |store| Ok(store.project.style.clone()))?;
+    mutate(&state, vec![Change::Style { before, after: style }])
 }
 
 #[tauri::command]

@@ -392,21 +392,24 @@ export default function Storyboard({
     cutId: CutId;
     segmentIndex: number;
   } | null>(null);
+  const [style, setStyle] = useState("");
 
   const load = useCallback(async () => {
-    const [storyboard, scenes, cuts, entities, resourceMap] =
+    const [storyboard, scenes, cuts, entities, resourceMap, projectStyle] =
       await Promise.all([
         api.getStoryboard(),
         api.getScenes(),
         api.getCuts(),
         api.getOntology(),
         api.getResources(),
+        api.getStyle(),
       ]);
     setOrder(storyboard);
     setSceneMap(scenes);
     setCutMap(cuts);
     setOntology(entities);
     setResources(resourceMap);
+    setStyle(projectStyle);
   }, []);
 
   useEffect(() => {
@@ -800,6 +803,18 @@ export default function Storyboard({
       <footer className="masthead">
         {nav}
         <div className="mast-right">
+          <input
+            className="style-input"
+            key={`style-${style}`}
+            defaultValue={style}
+            placeholder="global style"
+            title="Global style, included in every generation prompt"
+            onBlur={(e) => {
+              if (e.target.value !== style) {
+                api.updateStyle(e.target.value).then(load);
+              }
+            }}
+          />
           <button
             className="save-btn"
             disabled={selected.size === 0 || selectedDuration >= 15}
@@ -866,6 +881,7 @@ export default function Storyboard({
         <GenerateView
           cuts={selectedCuts}
           ontology={ontology}
+          style={style}
           onClose={() => setGenOpen(false)}
         />
       ) : null}

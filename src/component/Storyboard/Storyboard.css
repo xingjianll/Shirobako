@@ -577,6 +577,21 @@ tr:first-child .scene-no {
   gap: 16px;
 }
 
+.style-input {
+  width: 200px;
+  padding: 4px 8px;
+  border: var(--hairline);
+  background: var(--paper);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.style-input:focus {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
 .board .cut-no {
   position: relative;
   cursor: pointer;

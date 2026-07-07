@@ -10,5 +10,6 @@ export type Project = {
   scenes: Record<SceneId, Scene>;
   cuts: Record<CutId, Cut>;
   storyboard: SceneId[];
+  style: string;
   tasks: Record<TaskId, Task>;
 };

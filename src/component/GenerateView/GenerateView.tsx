@@ -32,10 +32,12 @@ const collectEntityIds = (cut: Cut): string[] => {
 export default function GenerateView({
   cuts,
   ontology,
+  style,
   onClose,
 }: {
   cuts: Cut[];
   ontology: Ontology;
+  style: string;
   onClose: () => void;
 }) {
   const [previews, setPreviews] = useState<Record<string, string>>({});
@@ -60,6 +62,7 @@ export default function GenerateView({
 
   const prompt = useMemo(() => {
     const body = {
+      style,
       cuts: cuts.map((cut) => ({
         continuesToNext: cut.continuesToNext,
         segments: cut.segments.map((segment) => ({
@@ -78,7 +81,7 @@ export default function GenerateView({
       })),
     };
     return JSON.stringify(body, null, 2);
-  }, [cuts, closure]);
+  }, [cuts, closure, style]);
 
   useEffect(() => {
     let alive = true;
