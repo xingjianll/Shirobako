@@ -137,7 +137,7 @@ export const compilePrompt = ({
     lines.push("");
   }
 
-  let shotNo = 0;
+  let cutNo = 0;
   scenes.forEach((scene, sceneIndex) => {
     const sceneCuts = scene.cuts
       .map((id) => cuts.find((cut) => cut.id === id))
@@ -151,9 +151,9 @@ export const compilePrompt = ({
     );
 
     sceneCuts.forEach((cut, cutIndex) => {
-      shotNo++;
+      cutNo++;
       const total = cut.segments.reduce((sum, s) => sum + s.duration, 0);
-      lines.push(`Shot ${shotNo} [${total}s]`);
+      lines.push(`Cut ${cutNo} [${total}s]`);
 
       cut.segments.forEach((segment, segmentIndex) => {
         let indent = "  ";
@@ -173,7 +173,7 @@ export const compilePrompt = ({
 
       if (cut.continuesToNext && cutIndex < sceneCuts.length - 1) {
         lines.push(
-          `  (Shot ${shotNo + 1} picks up exactly where this leaves off — same moment, same place, new camera angle)`,
+          `  (Cut ${cutNo + 1} is continuous with this cut in the story's time and space, at a new camera angle)`,
         );
       }
     });

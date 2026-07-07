@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from "react";
 
 const LINE_LABEL =
   /^(\s*)(Style:|References:|Action:|Camera:|Dialogue:|Sound:|Beat \d+ \([^)]*\):)(.*)$/;
-const HEADING = /^(Scene \d+.*|Shot \d+.*)$/;
+const HEADING = /^(Scene \d+.*|Cut \d+.*)$/;
 const TOKEN = /(@image\d+|"[^"]*"|\[\d+(?:\.\d+)?s\]|\(\d+(?:\.\d+)?s\))/g;
 
 const tokens = (text: string, keyBase: string): ReactNode[] =>
