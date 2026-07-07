@@ -12,10 +12,13 @@ import {
   emptyCut,
   newSceneId,
   segmentCount,
+  imagePicture,
+  sceneShotPicture,
   type Cut,
   type CutId,
   type Entity,
   type EntityId,
+  type PictureReference,
   type Resource,
   type RichText as RichTextValue,
   type Scene,
@@ -232,8 +235,8 @@ function ResourcePicker({
                   <PictureView
                     picture={
                       isWorld(resource.path)
-                        ? { kind: "sceneShot", sceneShot: resource.id }
-                        : { kind: "image", image: resource.id }
+                        ? sceneShotPicture(resource.id)
+                        : imagePicture(resource.id)
                     }
                     resources={resources}
                   />
@@ -252,18 +255,62 @@ function ResourcePicker({
   );
 }
 
+const REFERENCE_FLAGS: { key: keyof PictureReference; label: string }[] = [
+  { key: "composition", label: "COMPOSITION" },
+  { key: "character", label: "CHARACTER" },
+  { key: "objects", label: "OBJECTS" },
+  { key: "style", label: "STYLE" },
+];
+
+function ReferencePanel({
+  picture,
+  onToggle,
+  onClose,
+}: {
+  picture: Segment["picture"];
+  onToggle: (key: keyof PictureReference) => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="scene-overlay" onClick={onClose}>
+      <div className="ref-box" onClick={(e) => e.stopPropagation()}>
+        <header className="picker-head">
+          <p className="picker-title">PICTURE REFERENCE</p>
+          <button className="pic-play" onClick={onClose}>
+            ✕
+          </button>
+        </header>
+        <p className="ref-line">Use picture as reference for:</p>
+        <div className="ref-chips">
+          {REFERENCE_FLAGS.map(({ key, label }) => (
+            <button
+              key={key}
+              className={"ref-chip" + (picture[key] ? " ref-chip-on" : "")}
+              onClick={() => onToggle(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function PictureCell({
   segment,
   resources,
   onUpload,
   onPick,
   onClear,
+  onReference,
 }: {
   segment: Segment;
   resources: ResourceMap;
   onUpload: (file: File) => void;
   onPick: () => void;
   onClear: () => void;
+  onReference: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const pictureId =
@@ -274,6 +321,15 @@ function PictureCell({
     <td className="pic-cell">
       <div className="picture">
         <PictureView picture={segment.picture} resources={resources} />
+        {pictureId ? (
+          <button
+            className="pic-upload pic-ref"
+            title="Reference settings"
+            onClick={onReference}
+          >
+            ✱
+          </button>
+        ) : null}
         {pictureId ? (
           <button
             className="pic-upload pic-clear"
@@ -330,6 +386,10 @@ export default function Storyboard({
   const [dropScene, setDropScene] = useState<SceneId | null>(null);
   const [picking, setPicking] = useState<{
     cut: Cut;
+    segmentIndex: number;
+  } | null>(null);
+  const [refPanel, setRefPanel] = useState<{
+    cutId: CutId;
     segmentIndex: number;
   } | null>(null);
 
@@ -434,7 +494,7 @@ export default function Storyboard({
   ) => {
     const resource = await uploadResource(file);
     const next = structuredClone(cut);
-    next.segments[segmentIndex].picture = { kind: "image", image: resource.id };
+    next.segments[segmentIndex].picture = imagePicture(resource.id);
     await api.updateCut(next);
     await load();
   };
@@ -443,8 +503,8 @@ export default function Storyboard({
     if (!picking) return;
     const next = structuredClone(picking.cut);
     next.segments[picking.segmentIndex].picture = isWorld(resource.path)
-      ? { kind: "sceneShot", sceneShot: resource.id }
-      : { kind: "image", image: resource.id };
+      ? sceneShotPicture(resource.id)
+      : imagePicture(resource.id);
     setPicking(null);
     await api.updateCut(next);
     await load();
@@ -452,7 +512,18 @@ export default function Storyboard({
 
   const clearPicture = async (cut: Cut, segmentIndex: number) => {
     const next = structuredClone(cut);
-    next.segments[segmentIndex].picture = { kind: "image", image: "" };
+    next.segments[segmentIndex].picture = imagePicture("");
+    await api.updateCut(next);
+    await load();
+  };
+
+  const toggleReference = async (key: keyof PictureReference) => {
+    if (!refPanel) return;
+    const cut = cutMap[refPanel.cutId];
+    if (!cut) return;
+    const next = structuredClone(cut);
+    const picture = next.segments[refPanel.segmentIndex].picture;
+    picture[key] = !picture[key];
     await api.updateCut(next);
     await load();
   };
@@ -675,6 +746,7 @@ export default function Storyboard({
               onUpload={(file) => uploadPicture(cut, segmentIndex, file)}
               onPick={() => setPicking({ cut, segmentIndex })}
               onClear={() => clearPicture(cut, segmentIndex)}
+              onReference={() => setRefPanel({ cutId: cut.id, segmentIndex })}
             />
             {editableCell(cut, segmentIndex, "dialogue", segment)}
             {editableCell(cut, segmentIndex, "action", segment)}
@@ -777,6 +849,16 @@ export default function Storyboard({
           resources={resources}
           onPick={pickPicture}
           onClose={() => setPicking(null)}
+        />
+      ) : null}
+
+      {refPanel && cutMap[refPanel.cutId]?.segments[refPanel.segmentIndex] ? (
+        <ReferencePanel
+          picture={
+            cutMap[refPanel.cutId].segments[refPanel.segmentIndex].picture
+          }
+          onToggle={toggleReference}
+          onClose={() => setRefPanel(null)}
         />
       ) : null}
 

@@ -5,6 +5,26 @@ use super::resource::ResourceId;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Picture {
-    Image { image: ResourceId },
-    SceneShot { scene_shot: ResourceId },
+    Image {
+        image: ResourceId,
+        #[serde(default)]
+        composition: bool,
+        #[serde(default)]
+        character: bool,
+        #[serde(default)]
+        objects: bool,
+        #[serde(default)]
+        style: bool,
+    },
+    SceneShot {
+        scene_shot: ResourceId,
+        #[serde(default)]
+        composition: bool,
+        #[serde(default)]
+        character: bool,
+        #[serde(default)]
+        objects: bool,
+        #[serde(default)]
+        style: bool,
+    },
 }

@@ -1,5 +1,5 @@
 import type { Background } from "./background";
-import type { Picture } from "./picture";
+import { imagePicture, type Picture } from "./picture";
 import type { RichText } from "./rich-text";
 import type { SoundEffect } from "./sound-effect";
 
@@ -40,7 +40,7 @@ const random = () => Math.random().toString(36).slice(2, 8);
 export const newCutId = (): CutId => `c${Date.now().toString(36)}${random()}`;
 
 export const emptySegment = (): Segment => ({
-  picture: { kind: "image", image: "" },
+  picture: imagePicture(""),
   action: { description: "" },
   dialogue: { text: "" },
   camera: { description: "" },

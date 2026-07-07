@@ -1,4 +1,4 @@
-import type { Resource } from "../../domain";
+import { imagePicture, sceneShotPicture, type Resource } from "../../domain";
 import { api } from "../../api";
 import type { ResourceMap } from "../../preview";
 import PictureView from "../PictureView/PictureView";
@@ -21,8 +21,8 @@ export default function ResourceCard({
         <PictureView
           picture={
             isWorld(resource.path)
-              ? { kind: "sceneShot", sceneShot: resource.id }
-              : { kind: "image", image: resource.id }
+              ? sceneShotPicture(resource.id)
+              : imagePicture(resource.id)
           }
           resources={resources}
         />
