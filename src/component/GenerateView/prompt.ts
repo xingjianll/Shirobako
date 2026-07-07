@@ -36,6 +36,7 @@ export const collectAssets = (
   resources: Record<string, Resource>,
 ): Asset[] => {
   const seen = new Set<string>();
+  const covered = new Set<string>();
   const list: Asset[] = [];
 
   const addEntity = (id: string) => {
@@ -45,11 +46,12 @@ export const collectAssets = (
     const entity = ontology[id];
     if (entity) {
       list.push({ kind: "entity", key, label: entity.name, entity });
+      for (const resourceId of entity.resources) covered.add(resourceId);
     }
   };
   const addResource = (id: string) => {
     const key = `resource:${id}`;
-    if (seen.has(key)) return;
+    if (seen.has(key) || covered.has(id)) return;
     seen.add(key);
     const resource = resources[id];
     if (resource) {
@@ -67,6 +69,8 @@ export const collectAssets = (
   }
   for (const cut of cuts) {
     for (const id of collectEntityIds(cut)) addEntity(id);
+  }
+  for (const cut of cuts) {
     for (const segment of cut.segments) {
       const pictureId =
         segment.picture.kind === "image"
