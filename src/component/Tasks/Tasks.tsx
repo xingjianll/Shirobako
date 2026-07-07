@@ -44,6 +44,11 @@ export default function Tasks({
     load();
   }, [load, version]);
 
+  useEffect(() => {
+    const timer = setInterval(load, 15000);
+    return () => clearInterval(timer);
+  }, [load]);
+
   const tasks = Object.values(taskMap).sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );

@@ -7,6 +7,7 @@ pub mod domain;
 pub mod generation;
 pub mod pack;
 pub mod persist;
+pub mod poller;
 pub mod preview;
 pub mod store;
 
@@ -15,7 +16,9 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            app.manage(store::AppState(Arc::new(Mutex::new(None))));
+            let state = Arc::new(Mutex::new(None));
+            app.manage(store::AppState(state.clone()));
+            poller::spawn(state);
             Ok(())
         })
         .on_window_event(|window, event| {
