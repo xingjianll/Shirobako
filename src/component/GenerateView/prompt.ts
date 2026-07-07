@@ -231,7 +231,7 @@ export const compilePrompt = ({
                 ? `${followed.slice(0, -1).join(", ")} and ${followed[followed.length - 1]}`
                 : followed[0];
             lines.push(
-              `${indent}The ${list} specified in @Image ${index} must be strictly followed for this cut.`,
+              `${indent}The ${list} specified in @Image ${index} must be strictly followed for Cut ${cutNo}.`,
             );
           }
         }
