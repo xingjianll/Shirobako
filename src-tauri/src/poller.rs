@@ -23,7 +23,7 @@ pub fn spawn(arc: Arc<Mutex<Option<Store>>>) {
     tauri::async_runtime::spawn(async move {
         loop {
             tokio::time::sleep(Duration::from_secs(POLL_INTERVAL_SECS)).await;
-            let pending: Vec<(String, String)> = {
+            let pending: Vec<(String, String, String)> = {
                 let guard = arc.lock().unwrap();
                 let Some(store) = guard.as_ref() else {
                     continue;
@@ -33,13 +33,20 @@ pub fn spawn(arc: Arc<Mutex<Option<Store>>>) {
                     .tasks
                     .values()
                     .filter(|task| is_pending(&task.status))
-                    .map(|task| (task.id.clone(), task.generation_id.clone()))
+                    .map(|task| {
+                        (
+                            task.id.clone(),
+                            task.generation_id.clone(),
+                            task.provider.clone(),
+                        )
+                    })
                     .collect()
             };
 
             let mut changed = false;
-            for (task_id, generation_id) in pending {
-                let Ok(status) = generation::query_generation(generation_id).await else {
+            for (task_id, generation_id, provider) in pending {
+                let Ok(status) = generation::query_generation(generation_id, provider).await
+                else {
                     continue;
                 };
                 let mapped = map_status(&status.status);

@@ -57,6 +57,7 @@ export default function Tasks({
     try {
       const result = await invoke<GenerationStatus>("query_generation", {
         generationId: task.generationId,
+        provider: task.provider,
       });
       await api.updateTask({
         ...task,
@@ -87,7 +88,9 @@ export default function Tasks({
                 {task.status.toUpperCase()}
               </span>
               <span className="task-id">{task.id}</span>
-              <span className="task-gen">{task.generationId}</span>
+              <span className="task-gen">
+                {task.provider} · {task.generationId}
+              </span>
               <span className="task-date">
                 {task.createdAt.replace("T", " ").slice(0, 19)}
               </span>

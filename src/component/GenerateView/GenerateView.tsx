@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { api } from "../../api";
-import { cutsDuration, type Cut, type Scene } from "../../domain";
+import {
+  cutsDuration,
+  type Cut,
+  type Provider,
+  type Scene,
+} from "../../domain";
 import {
   entityPreviewDataUrl,
   resourcePreviewDataUrl,
@@ -12,6 +17,7 @@ import PromptEditor from "./PromptEditor";
 import { collectAssets, compilePrompt } from "./prompt";
 import "./GenerateView.css";
 
+const PROVIDERS: Provider[] = ["byteplus", "openrouter"];
 const RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"];
 const RESOLUTIONS = ["480p", "720p", "1080p", "2K", "4K"];
 const MAX_IMAGES = 9;
@@ -34,6 +40,7 @@ export default function GenerateView({
   onClose: () => void;
 }) {
   const [previews, setPreviews] = useState<Record<string, string>>({});
+  const [provider, setProvider] = useState<Provider>("byteplus");
   const [ratio, setRatio] = useState("16:9");
   const [resolution, setResolution] = useState("720p");
   const [styleText, setStyleText] = useState(style);
@@ -103,10 +110,12 @@ export default function GenerateView({
         duration: Math.min(15, Math.max(3, Math.round(totalDuration))),
         ratio,
         resolution,
+        provider,
       });
       await api.createTask({
         id: `t${Date.now()}`,
         generationId,
+        provider,
         status: "submitted",
         prompt,
         entities: entityIds,
@@ -151,6 +160,22 @@ export default function GenerateView({
         </div>
 
         <div className="gen-config">
+          <div className="gen-config-group">
+            <p className="scene-label">PROVIDER</p>
+            <div className="gen-chips">
+              {PROVIDERS.map((value) => (
+                <button
+                  key={value}
+                  className={
+                    "gen-chip" + (provider === value ? " gen-chip-on" : "")
+                  }
+                  onClick={() => setProvider(value)}
+                >
+                  {value.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="gen-config-group">
             <p className="scene-label">RATIO</p>
             <div className="gen-chips">
