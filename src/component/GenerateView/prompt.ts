@@ -172,7 +172,9 @@ export const compilePrompt = ({
       });
 
       if (cut.continuesToNext && cutIndex < sceneCuts.length - 1) {
-        lines.push(`  (continuous action into Shot ${shotNo + 1}, no cut)`);
+        lines.push(
+          `  (the action continues into Shot ${shotNo + 1} — continuous in story time and space across the cut)`,
+        );
       }
     });
     lines.push("");
