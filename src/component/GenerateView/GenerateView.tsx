@@ -60,6 +60,7 @@ export default function GenerateView({
   const prompt = useMemo(() => {
     const body = {
       cuts: cuts.map((cut) => ({
+        continuesToNext: cut.continuesToNext,
         segments: cut.segments.map((segment) => ({
           dialogue: segment.dialogue,
           action: segment.action.description,

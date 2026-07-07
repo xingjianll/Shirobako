@@ -37,4 +37,6 @@ pub struct Cut {
     pub id: CutId,
     pub background: Background,
     pub segments: Vec<Segment>,
+    #[serde(default)]
+    pub continues_to_next: bool,
 }

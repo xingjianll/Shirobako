@@ -430,6 +430,11 @@ export default function Storyboard({
     await load();
   };
 
+  const toggleContinuity = async (cut: Cut) => {
+    await api.updateCut({ ...cut, continuesToNext: !cut.continuesToNext });
+    await load();
+  };
+
   const moveScene = async (source: SceneId, target: SceneId) => {
     if (source === target) return;
     const next = order.filter((id) => id !== source);
@@ -499,6 +504,7 @@ export default function Storyboard({
           [
             isFirstRow && sceneIndex > 0 && "scene-start",
             isCutEnd && isLastCut && "scene-end",
+            isCutEnd && !isLastCut && cut.continuesToNext && "cut-continuous",
           ]
             .filter(Boolean)
             .join(" ") || undefined;
@@ -521,11 +527,33 @@ export default function Storyboard({
                 className={
                   "cd cut-no" +
                   (isLastCut ? " scene-end" : "") +
-                  (selected.has(cut.id) ? " cut-selected" : "")
+                  (selected.has(cut.id) ? " cut-selected" : "") +
+                  (!isLastCut && cut.continuesToNext ? " cut-linked" : "")
                 }
                 rowSpan={cut.segments.length}
                 onClick={() => toggleCut(cut.id)}
               >
+                {cutIndex > 0 ? (
+                  <button
+                    className={
+                      "cut-link" +
+                      (cuts[cutIndex - 1].continuesToNext
+                        ? " cut-link-on"
+                        : "")
+                    }
+                    title={
+                      cuts[cutIndex - 1].continuesToNext
+                        ? "Continuous with previous cut"
+                        : "Mark continuous with previous cut"
+                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleContinuity(cuts[cutIndex - 1]);
+                    }}
+                  >
+                    ∞
+                  </button>
+                ) : null}
                 <button
                   className="cut-remove"
                   title="Delete cut"

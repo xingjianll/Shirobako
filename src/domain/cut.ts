@@ -27,6 +27,7 @@ export type Cut = {
   id: CutId;
   background: Background;
   segments: Segment[];
+  continuesToNext: boolean;
 };
 
 const random = () => Math.random().toString(36).slice(2, 8);
@@ -45,6 +46,7 @@ export const emptyCut = (): Cut => ({
   id: newCutId(),
   background: { imagePath: "" },
   segments: [emptySegment()],
+  continuesToNext: false,
 });
 
 export const cutsDuration = (cuts: Cut[]): Duration =>
