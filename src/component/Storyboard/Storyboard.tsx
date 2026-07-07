@@ -806,18 +806,6 @@ export default function Storyboard({
       <footer className="masthead">
         {nav}
         <div className="mast-right">
-          <input
-            className="style-input"
-            key={`style-${style}`}
-            defaultValue={style}
-            placeholder="global style"
-            title="Global style, included in every generation prompt"
-            onBlur={(e) => {
-              if (e.target.value !== style) {
-                api.updateStyle(e.target.value).then(load);
-              }
-            }}
-          />
           <button
             className="save-btn"
             disabled={selected.size === 0 || selectedDuration >= 15}
@@ -887,6 +875,7 @@ export default function Storyboard({
           ontology={ontology}
           resources={resources}
           style={style}
+          onStyleSaved={setStyle}
           onClose={() => setGenOpen(false)}
         />
       ) : null}

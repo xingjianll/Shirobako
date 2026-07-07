@@ -1,14 +1,15 @@
 import { useRef, type ReactNode } from "react";
 
 const LINE_LABEL =
-  /^(\s*)(Style:|References:|Action:|Camera:|Dialogue:|Sound:|Beat \d+ \([^)]*\):)(.*)$/;
-const HEADING = /^(Scene \d+.*|Cut \d+.*)$/;
-const TOKEN = /(@image\d+|"[^"]*"|\[\d+(?:\.\d+)?s\]|\(\d+(?:\.\d+)?s\))/g;
+  /^(\s*)(Style:|Define\b|location:|Action:|Camera:|Dialogue:|Sound:|Beat \d+ \([^)]*\):)(.*)$/;
+const HEADING = /^(Scene \d+.*|\s*Cut \d+.*)$/;
+const TOKEN =
+  /(@Image \d+|"[^"]*"|\[\d+(?:\.\d+)?s - \d+(?:\.\d+)?s\]|\(\d+(?:\.\d+)?s\))/g;
 
 const tokens = (text: string, keyBase: string): ReactNode[] =>
   text.split(TOKEN).map((part, i) => {
     const key = `${keyBase}-${i}`;
-    if (/^@image\d+$/.test(part)) {
+    if (/^@Image \d+$/.test(part)) {
       return (
         <span key={key} className="tok-ref">
           {part}
@@ -22,7 +23,7 @@ const tokens = (text: string, keyBase: string): ReactNode[] =>
         </span>
       );
     }
-    if (/^[[(]\d+(?:\.\d+)?s[\])]$/.test(part)) {
+    if (/^(\[\d+(?:\.\d+)?s - \d+(?:\.\d+)?s\]|\(\d+(?:\.\d+)?s\))$/.test(part)) {
       return (
         <span key={key} className="tok-num">
           {part}

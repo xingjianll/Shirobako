@@ -103,13 +103,16 @@ export const compilePrompt = ({
 
   const mention = (key: string): string => {
     const index = imageIndex.get(key);
-    return index ? ` (@image${index})` : "";
+    return index ? ` (@Image ${index})` : "";
   };
 
   const resolve = (text: string): string =>
     text.replace(ENTITY_TAG, (_, id: string) => {
       const entity = ontology[id];
       if (!entity) return id;
+      if (entity.kind === "character" || entity.kind === "prop") {
+        return entity.name;
+      }
       return `${entity.name}${mention(`entity:${id}`)}`;
     });
 
@@ -120,28 +123,56 @@ export const compilePrompt = ({
     lines.push("");
   }
 
-  if (referenced.length > 0) {
-    lines.push("References:");
-    for (const asset of referenced) {
+  const defined = referenced.filter(
+    (asset): asset is Asset & { kind: "entity" } =>
+      asset.kind === "entity" &&
+      (asset.entity.kind === "character" || asset.entity.kind === "prop"),
+  );
+  if (defined.length > 0) {
+    for (const asset of defined) {
       const index = imageIndex.get(asset.key);
-      if (asset.kind === "entity") {
-        const description = resolve(asset.entity.description).trim();
-        lines.push(
-          `@image${index} = ${asset.entity.name} (${asset.entity.kind})` +
-            (description ? `: ${description}` : ""),
-        );
-      } else {
-        const caption = asset.resource.caption.trim();
-        lines.push(
-          `@image${index} = reference picture` +
-            (caption ? `: ${caption}` : ""),
-        );
-      }
+      const description = resolve(asset.entity.description).trim();
+      lines.push(
+        `Define the ${asset.entity.kind} in @Image ${index} as ${asset.entity.name}.` +
+          (description ? ` ${description}` : ""),
+      );
     }
+    lines.push(
+      "The visual design from the images in the definition above must be strictly followed unless specified otherwise in the cut sequence.",
+    );
     lines.push("");
   }
 
+  const locationMentions = referenced
+    .filter(
+      (asset): asset is Asset & { kind: "entity" } =>
+        asset.kind === "entity" && asset.entity.kind === "location",
+    )
+    .map((asset) => `@Image ${imageIndex.get(asset.key)}`);
+  if (locationMentions.length > 0) {
+    const list =
+      locationMentions.length > 1
+        ? `${locationMentions.slice(0, -1).join(", ")} and ${locationMentions[locationMentions.length - 1]}`
+        : locationMentions[0];
+    lines.push(
+      `The style and set piece from ${list} must be followed in the scenes that reference them.`,
+    );
+    lines.push("");
+  }
+
+  const pictureImageIndex = (resourceId: string): number | undefined => {
+    const direct = imageIndex.get(`resource:${resourceId}`);
+    if (direct) return direct;
+    for (const asset of referenced) {
+      if (asset.kind === "entity" && asset.entity.resources.includes(resourceId)) {
+        return imageIndex.get(asset.key);
+      }
+    }
+    return undefined;
+  };
+
   let cutNo = 0;
+  let clock = 0;
   scenes.forEach((scene, sceneIndex) => {
     const sceneCuts = scene.cuts
       .map((id) => cuts.find((cut) => cut.id === id))
@@ -149,21 +180,25 @@ export const compilePrompt = ({
     if (sceneCuts.length === 0) return;
 
     const set = scene.set ? ontology[scene.set] : undefined;
-    lines.push(
-      `Scene ${sceneIndex + 1}` +
-        (set ? ` — location: ${set.name}${mention(`entity:${set.id}`)}` : ""),
-    );
+    lines.push(`Scene ${sceneIndex + 1}`);
+    if (set) {
+      lines.push(`  location: ${set.name}${mention(`entity:${set.id}`)}`);
+    }
 
     sceneCuts.forEach((cut, cutIndex) => {
       cutNo++;
       const total = cut.segments.reduce((sum, s) => sum + s.duration, 0);
-      lines.push(`Cut ${cutNo} [${total}s]`);
+      const start = clock;
+      clock += total;
+      lines.push(
+        `  Cut ${cutNo} [${start.toFixed(1)}s - ${clock.toFixed(1)}s]`,
+      );
 
       cut.segments.forEach((segment, segmentIndex) => {
-        let indent = "  ";
+        let indent = "    ";
         if (cut.segments.length > 1) {
-          lines.push(`  Beat ${segmentIndex + 1} (${segment.duration}s):`);
-          indent = "    ";
+          lines.push(`    Beat ${segmentIndex + 1} (${segment.duration}s):`);
+          indent = "      ";
         }
         const action = resolve(segment.action.description).trim();
         const camera = resolve(segment.camera.description).trim();
@@ -171,13 +206,40 @@ export const compilePrompt = ({
         const sound = resolve(segment.soundEffect.name).trim();
         if (action) lines.push(`${indent}Action: ${action}`);
         if (camera) lines.push(`${indent}Camera: ${camera}`);
-        if (dialogue) lines.push(`${indent}Dialogue: "${dialogue}"`);
+        if (dialogue) lines.push(`${indent}Dialogue: ${dialogue}`);
         if (sound) lines.push(`${indent}Sound: ${sound}`);
+
+        const picture = segment.picture;
+        const pictureId =
+          picture.kind === "image" ? picture.image : picture.sceneShot;
+        const followed: string[] = [];
+        if (picture.composition) {
+          followed.push(
+            "camera angles",
+            "spatial layouts",
+            "environment composition",
+          );
+        }
+        if (picture.style) followed.push("style");
+        if (picture.character) followed.push("characters");
+        if (picture.objects) followed.push("objects");
+        if (pictureId && followed.length > 0) {
+          const index = pictureImageIndex(pictureId);
+          if (index) {
+            const list =
+              followed.length > 1
+                ? `${followed.slice(0, -1).join(", ")} and ${followed[followed.length - 1]}`
+                : followed[0];
+            lines.push(
+              `${indent}The ${list} specified in @Image ${index} must be strictly followed for this cut.`,
+            );
+          }
+        }
       });
 
       if (cut.continuesToNext && cutIndex < sceneCuts.length - 1) {
         lines.push(
-          `  (Cut ${cutNo + 1} is continuous with this cut in the story's time and space, at a new camera angle)`,
+          `    (Cut ${cutNo + 1} is continuous with this cut in the story's time and space, at a new camera angle)`,
         );
       }
     });

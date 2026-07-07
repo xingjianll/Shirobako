@@ -15,7 +15,6 @@ import "./GenerateView.css";
 const RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"];
 const RESOLUTIONS = ["480p", "720p", "1080p", "2k", "4k"];
 const MAX_IMAGES = 9;
-const PROMPT_LIMIT = 2000;
 
 export default function GenerateView({
   cuts,
@@ -23,6 +22,7 @@ export default function GenerateView({
   ontology,
   resources,
   style,
+  onStyleSaved,
   onClose,
 }: {
   cuts: Cut[];
@@ -30,11 +30,13 @@ export default function GenerateView({
   ontology: Ontology;
   resources: ResourceMap;
   style: string;
+  onStyleSaved: (style: string) => void;
   onClose: () => void;
 }) {
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [ratio, setRatio] = useState("16:9");
   const [resolution, setResolution] = useState("720p");
+  const [styleText, setStyleText] = useState(style);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,14 +50,14 @@ export default function GenerateView({
   const compiled = useMemo(
     () =>
       compilePrompt({
-        style,
+        style: styleText,
         cuts,
         scenes,
         ontology,
         assets,
         maxImages: MAX_IMAGES,
       }),
-    [style, cuts, scenes, ontology, assets],
+    [styleText, cuts, scenes, ontology, assets],
   );
 
   const [prompt, setPrompt] = useState(compiled);
@@ -73,7 +75,9 @@ export default function GenerateView({
           if (alive && url)
             setPreviews((prev) => ({ ...prev, [asset.key]: url }));
         })
-        .catch(() => {});
+        .catch((e) => {
+          if (alive) setError(`Failed to prepare ${asset.label}: ${e}`);
+        });
     });
     return () => {
       alive = false;
@@ -127,6 +131,24 @@ export default function GenerateView({
             ✕
           </button>
         </header>
+
+        <div className="gen-style">
+          <p className="scene-label">STYLE</p>
+          <input
+            className="gen-style-input"
+            value={styleText}
+            placeholder="global style, applied to every generation in this project"
+            onChange={(e) => setStyleText(e.target.value)}
+            onBlur={() => {
+              if (styleText !== style) {
+                api
+                  .updateStyle(styleText)
+                  .then(() => onStyleSaved(styleText))
+                  .catch((e) => setError(String(e)));
+              }
+            }}
+          />
+        </div>
 
         <div className="gen-config">
           <div className="gen-config-group">
@@ -183,7 +205,7 @@ export default function GenerateView({
                     <figcaption>
                       {index < MAX_IMAGES ? (
                         <span className="gen-preview-ref">
-                          @image{index + 1}
+                          @Image {index + 1}
                         </span>
                       ) : null}
                       {asset.label}
@@ -197,14 +219,7 @@ export default function GenerateView({
           </section>
 
           <section className="gen-col">
-            <p className="scene-label">
-              PROMPT ·{" "}
-              <span
-                className={prompt.length > PROMPT_LIMIT ? "gen-over" : ""}
-              >
-                {prompt.length}/{PROMPT_LIMIT}
-              </span>
-            </p>
+            <p className="scene-label">PROMPT</p>
             <PromptEditor value={prompt} onChange={setPrompt} />
           </section>
         </div>
@@ -215,11 +230,7 @@ export default function GenerateView({
           <button
             className="save-btn"
             disabled={
-              busy ||
-              totalDuration >= 15 ||
-              cuts.length === 0 ||
-              !imagesReady ||
-              prompt.length > PROMPT_LIMIT
+              busy || totalDuration >= 15 || cuts.length === 0 || !imagesReady
             }
             onClick={generate}
           >
