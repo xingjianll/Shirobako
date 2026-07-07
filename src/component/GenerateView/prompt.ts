@@ -173,7 +173,7 @@ export const compilePrompt = ({
 
       if (cut.continuesToNext && cutIndex < sceneCuts.length - 1) {
         lines.push(
-          `  (the action continues into Shot ${shotNo + 1} — continuous in story time and space across the cut)`,
+          `  (Shot ${shotNo + 1} picks up exactly where this leaves off — same moment, same place, new camera angle)`,
         );
       }
     });
