@@ -15,6 +15,8 @@ pub enum Picture {
         objects: bool,
         #[serde(default)]
         style: bool,
+        #[serde(default)]
+        overlay: bool,
     },
     SceneShot {
         scene_shot: ResourceId,
@@ -26,5 +28,7 @@ pub enum Picture {
         objects: bool,
         #[serde(default)]
         style: bool,
+        #[serde(default)]
+        overlay: bool,
     },
 }

@@ -260,6 +260,7 @@ const REFERENCE_FLAGS: { key: keyof PictureReference; label: string }[] = [
   { key: "character", label: "CHARACTER" },
   { key: "objects", label: "OBJECTS" },
   { key: "style", label: "STYLE" },
+  { key: "overlay", label: "OVERLAY" },
 ];
 
 function ReferencePanel({

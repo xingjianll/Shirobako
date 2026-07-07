@@ -235,6 +235,9 @@ export const compilePrompt = ({
             );
           }
         }
+        if (pictureId && picture.overlay) {
+          lines.push(`${indent}Overlay the character on top.`);
+        }
       });
 
       if (cut.continuesToNext && cutIndex < sceneCuts.length - 1) {

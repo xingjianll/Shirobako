@@ -5,6 +5,7 @@ export type PictureReference = {
   character: boolean;
   objects: boolean;
   style: boolean;
+  overlay: boolean;
 };
 
 export type Picture =
@@ -16,6 +17,7 @@ export const emptyReference = (): PictureReference => ({
   character: false,
   objects: false,
   style: false,
+  overlay: false,
 });
 
 export const imagePicture = (image: ResourceId): Picture => ({
