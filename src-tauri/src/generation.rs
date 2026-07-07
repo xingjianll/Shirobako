@@ -26,6 +26,8 @@ pub async fn submit_generation(
     prompt: String,
     images: Vec<String>,
     duration: u32,
+    ratio: String,
+    resolution: String,
 ) -> Result<String, String> {
     let mut content = vec![json!({ "type": "text", "text": prompt })];
     for url in images {
@@ -38,8 +40,8 @@ pub async fn submit_generation(
     let body = json!({
         "model": model(),
         "content": content,
-        "ratio": "16:9",
-        "resolution": "720p",
+        "ratio": ratio,
+        "resolution": resolution,
         "duration": duration,
         "generate_audio": true
     });

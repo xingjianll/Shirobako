@@ -447,6 +447,9 @@ export default function Storyboard({
     });
 
   const selectedCuts = allCuts.filter((cut) => selected.has(cut.id));
+  const selectedScenes = orderedScenes.filter((scene) =>
+    scene.cuts.some((id) => selected.has(id)),
+  );
   const selectedDuration = cutsDuration(selectedCuts);
 
   const addScene = async () => {
@@ -880,7 +883,9 @@ export default function Storyboard({
       {genOpen ? (
         <GenerateView
           cuts={selectedCuts}
+          scenes={selectedScenes}
           ontology={ontology}
+          resources={resources}
           style={style}
           onClose={() => setGenOpen(false)}
         />

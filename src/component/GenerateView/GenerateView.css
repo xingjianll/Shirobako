@@ -1,7 +1,8 @@
 .gen-box {
-  width: min(680px, 92vw);
-  max-height: 86vh;
-  overflow-y: auto;
+  width: min(1120px, calc(100vw - 64px));
+  height: min(720px, calc(100vh - 64px));
+  display: flex;
+  flex-direction: column;
   padding: 20px 26px 26px;
   background: var(--paper);
   border: var(--hairline);
@@ -22,11 +23,67 @@
   color: var(--accent);
 }
 
+.gen-config {
+  display: flex;
+  gap: 40px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: var(--hairline);
+}
+
+.gen-config-group .scene-label {
+  margin-bottom: 6px;
+}
+
+.gen-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gen-chip {
+  padding: 4px 10px;
+  border: var(--hairline);
+  background: var(--paper);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.gen-chip-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.gen-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-bottom: 14px;
+}
+
+.gen-col {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gen-col .scene-label {
+  margin-bottom: 8px;
+}
+
 .gen-previews {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 12px;
-  margin-bottom: 16px;
+  align-content: start;
 }
 
 .gen-preview {
@@ -54,18 +111,22 @@
   font-weight: 600;
   color: var(--ink);
   border-top: var(--hairline);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .gen-empty {
-  margin: 0 0 16px;
+  margin: 0;
   font-size: 12.5px;
   color: var(--muted);
 }
 
 .gen-json {
-  max-height: 220px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
-  margin: 0 0 16px;
+  margin: 0;
   padding: 10px 12px;
   border: var(--hairline);
   background: var(--wash);

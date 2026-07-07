@@ -87,6 +87,13 @@ export const entityPreviewDataUrl = async (entity: Entity): Promise<string> => {
   return `data:image/png;base64,${toBase64(bytes)}`;
 };
 
+export const resourcePreviewDataUrl = async (
+  resource: Resource,
+): Promise<string> => {
+  const bytes = await api.previewResource(resource.id);
+  return `data:${mimeFor(resource.path)};base64,${toBase64(bytes)}`;
+};
+
 const SHOT_WIDTH = 1280;
 const SHOT_HEIGHT = 720;
 

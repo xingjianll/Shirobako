@@ -6,10 +6,20 @@ import {
   ENTITY_TAG,
   type Cut,
   type Entity,
+  type Resource,
+  type Scene,
 } from "../../domain";
-import { entityPreviewDataUrl } from "../../preview";
+import {
+  entityPreviewDataUrl,
+  resourcePreviewDataUrl,
+  type ResourceMap,
+} from "../../preview";
 import type { Ontology } from "../RichText/RichText";
 import "./GenerateView.css";
+
+const RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"];
+const RESOLUTIONS = ["480p", "720p", "1080p", "2k", "4k"];
+const MAX_IMAGES = 9;
 
 const collectEntityIds = (cut: Cut): string[] => {
   const ids: string[] = [];
@@ -29,36 +39,84 @@ const collectEntityIds = (cut: Cut): string[] => {
   return ids;
 };
 
+type Asset =
+  | { kind: "entity"; key: string; label: string; entity: Entity }
+  | { kind: "resource"; key: string; label: string; resource: Resource };
+
 export default function GenerateView({
   cuts,
+  scenes,
   ontology,
+  resources,
   style,
   onClose,
 }: {
   cuts: Cut[];
+  scenes: Scene[];
   ontology: Ontology;
+  resources: ResourceMap;
   style: string;
   onClose: () => void;
 }) {
   const [previews, setPreviews] = useState<Record<string, string>>({});
+  const [ratio, setRatio] = useState("16:9");
+  const [resolution, setResolution] = useState("720p");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const totalDuration = cutsDuration(cuts);
 
-  const closure = useMemo(() => {
+  const assets = useMemo(() => {
     const seen = new Set<string>();
-    const entities: Entity[] = [];
+    const list: Asset[] = [];
+
+    const addEntity = (id: string) => {
+      const key = `entity:${id}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const entity = ontology[id];
+      if (entity) {
+        list.push({ kind: "entity", key, label: entity.name, entity });
+      }
+    };
+    const addResource = (id: string) => {
+      const key = `resource:${id}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const resource = resources[id];
+      if (resource) {
+        list.push({
+          kind: "resource",
+          key,
+          label: resource.caption || resource.id,
+          resource,
+        });
+      }
+    };
+
+    for (const scene of scenes) {
+      if (scene.set) addEntity(scene.set);
+    }
     for (const cut of cuts) {
-      for (const id of collectEntityIds(cut)) {
-        if (seen.has(id)) continue;
-        seen.add(id);
-        const entity = ontology[id];
-        if (entity) entities.push(entity);
+      for (const id of collectEntityIds(cut)) addEntity(id);
+      for (const segment of cut.segments) {
+        const pictureId =
+          segment.picture.kind === "image"
+            ? segment.picture.image
+            : segment.picture.sceneShot;
+        if (pictureId) addResource(pictureId);
       }
     }
-    return entities;
-  }, [cuts, ontology]);
+    return list;
+  }, [cuts, scenes, ontology, resources]);
+
+  const entityClosure = useMemo(
+    () =>
+      assets.flatMap((asset) =>
+        asset.kind === "entity" ? [asset.entity] : [],
+      ),
+    [assets],
+  );
 
   const prompt = useMemo(() => {
     const body = {
@@ -73,7 +131,7 @@ export default function GenerateView({
           durationSeconds: segment.duration,
         })),
       })),
-      entities: closure.map((entity) => ({
+      entities: entityClosure.map((entity) => ({
         id: entity.id,
         kind: entity.kind,
         name: entity.name,
@@ -81,41 +139,49 @@ export default function GenerateView({
       })),
     };
     return JSON.stringify(body, null, 2);
-  }, [cuts, closure, style]);
+  }, [cuts, entityClosure, style]);
 
   useEffect(() => {
     let alive = true;
-    closure.forEach((entity) => {
-      entityPreviewDataUrl(entity)
+    assets.forEach((asset) => {
+      const source =
+        asset.kind === "entity"
+          ? entityPreviewDataUrl(asset.entity)
+          : resourcePreviewDataUrl(asset.resource);
+      source
         .then((url) => {
           if (alive && url)
-            setPreviews((prev) => ({ ...prev, [entity.id]: url }));
+            setPreviews((prev) => ({ ...prev, [asset.key]: url }));
         })
         .catch(() => {});
     });
     return () => {
       alive = false;
     };
-  }, [closure]);
+  }, [assets]);
+
+  const images = assets
+    .map((asset) => previews[asset.key])
+    .filter(Boolean)
+    .slice(0, MAX_IMAGES);
 
   const generate = async () => {
     setBusy(true);
     setError(null);
     try {
-      const images = closure
-        .map((entity) => previews[entity.id])
-        .filter(Boolean);
       const generationId = await invoke<string>("submit_generation", {
         prompt,
         images,
         duration: Math.min(15, Math.max(3, Math.round(totalDuration))),
+        ratio,
+        resolution,
       });
       await api.createTask({
         id: `t${Date.now()}`,
         generationId,
         status: "submitted",
         prompt,
-        entities: closure.map((entity) => entity.id),
+        entities: entityClosure.map((entity) => entity.id),
         videoUrl: "",
         createdAt: new Date().toISOString(),
       });
@@ -138,26 +204,72 @@ export default function GenerateView({
           </button>
         </header>
 
-        <p className="scene-label">CLOSURE</p>
-        {closure.length > 0 ? (
-          <div className="gen-previews">
-            {closure.map((entity) => (
-              <figure key={entity.id} className="gen-preview">
-                {previews[entity.id] ? (
-                  <img src={previews[entity.id]} alt="" />
-                ) : (
-                  <div className="gen-preview-pending" />
-                )}
-                <figcaption>{entity.name}</figcaption>
-              </figure>
-            ))}
+        <div className="gen-config">
+          <div className="gen-config-group">
+            <p className="scene-label">RATIO</p>
+            <div className="gen-chips">
+              {RATIOS.map((value) => (
+                <button
+                  key={value}
+                  className={
+                    "gen-chip" + (ratio === value ? " gen-chip-on" : "")
+                  }
+                  onClick={() => setRatio(value)}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
           </div>
-        ) : (
-          <p className="gen-empty">No entities referenced.</p>
-        )}
+          <div className="gen-config-group">
+            <p className="scene-label">RESOLUTION</p>
+            <div className="gen-chips">
+              {RESOLUTIONS.map((value) => (
+                <button
+                  key={value}
+                  className={
+                    "gen-chip" + (resolution === value ? " gen-chip-on" : "")
+                  }
+                  onClick={() => setResolution(value)}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
 
-        <p className="scene-label">PROMPT</p>
-        <pre className="gen-json">{prompt}</pre>
+        <div className="gen-body">
+          <section className="gen-col">
+            <p className="scene-label">
+              ASSETS
+              {assets.length > MAX_IMAGES
+                ? ` · first ${MAX_IMAGES} of ${assets.length} sent`
+                : ""}
+            </p>
+            {assets.length > 0 ? (
+              <div className="gen-previews">
+                {assets.map((asset) => (
+                  <figure key={asset.key} className="gen-preview">
+                    {previews[asset.key] ? (
+                      <img src={previews[asset.key]} alt="" />
+                    ) : (
+                      <div className="gen-preview-pending" />
+                    )}
+                    <figcaption>{asset.label}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            ) : (
+              <p className="gen-empty">No assets referenced.</p>
+            )}
+          </section>
+
+          <section className="gen-col">
+            <p className="scene-label">PROMPT</p>
+            <pre className="gen-json">{prompt}</pre>
+          </section>
+        </div>
 
         {error ? <p className="gen-error">{error}</p> : null}
 
