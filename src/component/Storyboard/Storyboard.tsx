@@ -136,11 +136,13 @@ function SlateCell({
       onClick={onOpen}
       draggable
       onDragStart={(e) => {
+        e.dataTransfer.setData("text/plain", scene.id);
         e.dataTransfer.effectAllowed = "move";
         drag.onDragStart();
       }}
       onDragOver={(e) => {
         e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
         drag.onDragOver();
       }}
       onDrop={(e) => {
@@ -428,13 +430,12 @@ export default function Storyboard({
     await load();
   };
 
-  const swapScenes = async (a: SceneId, b: SceneId) => {
-    if (a === b) return;
-    const next = [...order];
-    const indexA = next.indexOf(a);
-    const indexB = next.indexOf(b);
-    if (indexA < 0 || indexB < 0) return;
-    [next[indexA], next[indexB]] = [next[indexB], next[indexA]];
+  const moveScene = async (source: SceneId, target: SceneId) => {
+    if (source === target) return;
+    const next = order.filter((id) => id !== source);
+    const targetIndex = next.indexOf(target);
+    if (targetIndex < 0) return;
+    next.splice(targetIndex, 0, source);
     await api.updateStoryboard(next);
     await load();
   };
@@ -446,7 +447,7 @@ export default function Storyboard({
       if (dragScene && dragScene !== sceneId) setDropScene(sceneId);
     },
     onDrop: () => {
-      if (dragScene) swapScenes(dragScene, sceneId);
+      if (dragScene) moveScene(dragScene, sceneId);
       setDragScene(null);
       setDropScene(null);
     },
