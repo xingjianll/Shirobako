@@ -257,17 +257,32 @@ function PictureCell({
   resources,
   onUpload,
   onPick,
+  onClear,
 }: {
   segment: Segment;
   resources: ResourceMap;
   onUpload: (file: File) => void;
   onPick: () => void;
+  onClear: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const pictureId =
+    segment.picture.kind === "image"
+      ? segment.picture.image
+      : segment.picture.sceneShot;
   return (
     <td className="pic-cell">
       <div className="picture">
         <PictureView picture={segment.picture} resources={resources} />
+        {pictureId ? (
+          <button
+            className="pic-upload pic-clear"
+            title="Remove picture"
+            onClick={onClear}
+          >
+            ×
+          </button>
+        ) : null}
         <button className="pic-upload pic-pick" title="Pick existing resource" onClick={onPick}>
           ▦
         </button>
@@ -431,6 +446,13 @@ export default function Storyboard({
       ? { kind: "sceneShot", sceneShot: resource.id }
       : { kind: "image", image: resource.id };
     setPicking(null);
+    await api.updateCut(next);
+    await load();
+  };
+
+  const clearPicture = async (cut: Cut, segmentIndex: number) => {
+    const next = structuredClone(cut);
+    next.segments[segmentIndex].picture = { kind: "image", image: "" };
     await api.updateCut(next);
     await load();
   };
@@ -652,6 +674,7 @@ export default function Storyboard({
               resources={resources}
               onUpload={(file) => uploadPicture(cut, segmentIndex, file)}
               onPick={() => setPicking({ cut, segmentIndex })}
+              onClear={() => clearPicture(cut, segmentIndex)}
             />
             {editableCell(cut, segmentIndex, "dialogue", segment)}
             {editableCell(cut, segmentIndex, "action", segment)}

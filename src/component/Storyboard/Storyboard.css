@@ -436,6 +436,10 @@ tr:first-child .scene-no {
   font-size: 10px;
 }
 
+.pic-clear {
+  right: 60px;
+}
+
 .picker-box {
   width: min(720px, calc(100vw - 64px));
   max-height: min(560px, calc(100vh - 96px));
