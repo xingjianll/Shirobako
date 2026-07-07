@@ -1,47 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { api } from "../../api";
-import {
-  cutsDuration,
-  ENTITY_TAG,
-  type Cut,
-  type Entity,
-  type Resource,
-  type Scene,
-} from "../../domain";
+import { cutsDuration, type Cut, type Scene } from "../../domain";
 import {
   entityPreviewDataUrl,
   resourcePreviewDataUrl,
   type ResourceMap,
 } from "../../preview";
 import type { Ontology } from "../RichText/RichText";
+import PromptEditor from "./PromptEditor";
+import { collectAssets, compilePrompt } from "./prompt";
 import "./GenerateView.css";
 
 const RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"];
 const RESOLUTIONS = ["480p", "720p", "1080p", "2k", "4k"];
 const MAX_IMAGES = 9;
-
-const collectEntityIds = (cut: Cut): string[] => {
-  const ids: string[] = [];
-  for (const segment of cut.segments) {
-    const texts = [
-      segment.dialogue.text,
-      segment.action.description,
-      segment.camera.description,
-      segment.soundEffect.name,
-    ];
-    for (const text of texts) {
-      for (const match of text.matchAll(ENTITY_TAG)) {
-        ids.push(match[1]);
-      }
-    }
-  }
-  return ids;
-};
-
-type Asset =
-  | { kind: "entity"; key: string; label: string; entity: Entity }
-  | { kind: "resource"; key: string; label: string; resource: Resource };
+const PROMPT_LIMIT = 2000;
 
 export default function GenerateView({
   cuts,
@@ -66,80 +40,26 @@ export default function GenerateView({
 
   const totalDuration = cutsDuration(cuts);
 
-  const assets = useMemo(() => {
-    const seen = new Set<string>();
-    const list: Asset[] = [];
-
-    const addEntity = (id: string) => {
-      const key = `entity:${id}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-      const entity = ontology[id];
-      if (entity) {
-        list.push({ kind: "entity", key, label: entity.name, entity });
-      }
-    };
-    const addResource = (id: string) => {
-      const key = `resource:${id}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-      const resource = resources[id];
-      if (resource) {
-        list.push({
-          kind: "resource",
-          key,
-          label: resource.caption || resource.id,
-          resource,
-        });
-      }
-    };
-
-    for (const scene of scenes) {
-      if (scene.set) addEntity(scene.set);
-    }
-    for (const cut of cuts) {
-      for (const id of collectEntityIds(cut)) addEntity(id);
-      for (const segment of cut.segments) {
-        const pictureId =
-          segment.picture.kind === "image"
-            ? segment.picture.image
-            : segment.picture.sceneShot;
-        if (pictureId) addResource(pictureId);
-      }
-    }
-    return list;
-  }, [cuts, scenes, ontology, resources]);
-
-  const entityClosure = useMemo(
-    () =>
-      assets.flatMap((asset) =>
-        asset.kind === "entity" ? [asset.entity] : [],
-      ),
-    [assets],
+  const assets = useMemo(
+    () => collectAssets(cuts, scenes, ontology, resources),
+    [cuts, scenes, ontology, resources],
   );
 
-  const prompt = useMemo(() => {
-    const body = {
-      style,
-      cuts: cuts.map((cut) => ({
-        continuesToNext: cut.continuesToNext,
-        segments: cut.segments.map((segment) => ({
-          dialogue: segment.dialogue,
-          action: segment.action.description,
-          camera: segment.camera.description,
-          soundEffect: segment.soundEffect.name,
-          durationSeconds: segment.duration,
-        })),
-      })),
-      entities: entityClosure.map((entity) => ({
-        id: entity.id,
-        kind: entity.kind,
-        name: entity.name,
-        description: entity.description,
-      })),
-    };
-    return JSON.stringify(body, null, 2);
-  }, [cuts, entityClosure, style]);
+  const compiled = useMemo(
+    () =>
+      compilePrompt({
+        style,
+        cuts,
+        scenes,
+        ontology,
+        assets,
+        maxImages: MAX_IMAGES,
+      }),
+    [style, cuts, scenes, ontology, assets],
+  );
+
+  const [prompt, setPrompt] = useState(compiled);
+  useEffect(() => setPrompt(compiled), [compiled]);
 
   useEffect(() => {
     let alive = true;
@@ -160,15 +80,19 @@ export default function GenerateView({
     };
   }, [assets]);
 
-  const images = assets
+  const referenced = assets.slice(0, MAX_IMAGES);
+  const imagesReady = referenced.every((asset) => previews[asset.key]);
+  const images = referenced
     .map((asset) => previews[asset.key])
-    .filter(Boolean)
-    .slice(0, MAX_IMAGES);
+    .filter(Boolean);
 
   const generate = async () => {
     setBusy(true);
     setError(null);
     try {
+      const entityIds = assets.flatMap((asset) =>
+        asset.kind === "entity" ? [asset.entity.id] : [],
+      );
       const generationId = await invoke<string>("submit_generation", {
         prompt,
         images,
@@ -181,7 +105,7 @@ export default function GenerateView({
         generationId,
         status: "submitted",
         prompt,
-        entities: entityClosure.map((entity) => entity.id),
+        entities: entityIds,
         videoUrl: "",
         createdAt: new Date().toISOString(),
       });
@@ -240,7 +164,7 @@ export default function GenerateView({
         </div>
 
         <div className="gen-body">
-          <section className="gen-col">
+          <section className="gen-col gen-col-assets">
             <p className="scene-label">
               ASSETS
               {assets.length > MAX_IMAGES
@@ -249,14 +173,21 @@ export default function GenerateView({
             </p>
             {assets.length > 0 ? (
               <div className="gen-previews">
-                {assets.map((asset) => (
+                {assets.map((asset, index) => (
                   <figure key={asset.key} className="gen-preview">
                     {previews[asset.key] ? (
                       <img src={previews[asset.key]} alt="" />
                     ) : (
                       <div className="gen-preview-pending" />
                     )}
-                    <figcaption>{asset.label}</figcaption>
+                    <figcaption>
+                      {index < MAX_IMAGES ? (
+                        <span className="gen-preview-ref">
+                          @image{index + 1}
+                        </span>
+                      ) : null}
+                      {asset.label}
+                    </figcaption>
                   </figure>
                 ))}
               </div>
@@ -266,8 +197,15 @@ export default function GenerateView({
           </section>
 
           <section className="gen-col">
-            <p className="scene-label">PROMPT</p>
-            <pre className="gen-json">{prompt}</pre>
+            <p className="scene-label">
+              PROMPT ·{" "}
+              <span
+                className={prompt.length > PROMPT_LIMIT ? "gen-over" : ""}
+              >
+                {prompt.length}/{PROMPT_LIMIT}
+              </span>
+            </p>
+            <PromptEditor value={prompt} onChange={setPrompt} />
           </section>
         </div>
 
@@ -276,10 +214,20 @@ export default function GenerateView({
         <footer className="gen-foot">
           <button
             className="save-btn"
-            disabled={busy || totalDuration >= 15 || cuts.length === 0}
+            disabled={
+              busy ||
+              totalDuration >= 15 ||
+              cuts.length === 0 ||
+              !imagesReady ||
+              prompt.length > PROMPT_LIMIT
+            }
             onClick={generate}
           >
-            {busy ? "SUBMITTING…" : "GENERATE"}
+            {busy
+              ? "SUBMITTING…"
+              : imagesReady
+                ? "GENERATE"
+                : "PREPARING IMAGES…"}
           </button>
         </footer>
       </div>

@@ -68,6 +68,7 @@
 
 .gen-col {
   min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
@@ -122,17 +123,81 @@
   color: var(--muted);
 }
 
-.gen-json {
+.gen-body {
+  min-width: 0;
+}
+
+.gen-preview-ref {
+  margin-right: 6px;
+  font-family: var(--font-mono);
+  font-weight: 400;
+  color: oklch(52% 0.16 300);
+}
+
+.gen-over {
+  color: oklch(50% 0.2 25);
+}
+
+.prompt-editor {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
+  border: var(--hairline);
+  background: var(--paper);
+}
+
+.prompt-highlight,
+.prompt-input {
+  position: absolute;
+  inset: 0;
   margin: 0;
   padding: 10px 12px;
-  border: var(--hairline);
-  background: var(--wash);
   font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 1.5;
+  font-size: 11.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-y: auto;
+}
+
+.prompt-highlight {
+  pointer-events: none;
+  color: var(--ink);
+}
+
+.prompt-input {
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--ink);
+}
+
+.prompt-input::selection {
+  background: oklch(from var(--accent) l c h / 0.18);
+  color: transparent;
+}
+
+.tok-heading {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tok-label {
+  color: var(--accent);
+}
+
+.tok-ref {
+  color: oklch(52% 0.16 300);
+}
+
+.tok-str {
+  color: oklch(48% 0.12 150);
+}
+
+.tok-num {
+  color: oklch(55% 0.15 60);
 }
 
 .gen-error {
