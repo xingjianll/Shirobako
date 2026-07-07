@@ -17,6 +17,7 @@ const collectEntityIds = (cut: Cut): string[] => {
     const texts = [
       segment.dialogue.text,
       segment.action.description,
+      segment.camera.description,
       segment.soundEffect.name,
     ];
     for (const text of texts) {
@@ -64,6 +65,7 @@ export default function GenerateView({
         segments: cut.segments.map((segment) => ({
           dialogue: segment.dialogue,
           action: segment.action.description,
+          camera: segment.camera.description,
           soundEffect: segment.soundEffect.name,
           durationSeconds: segment.duration,
         })),

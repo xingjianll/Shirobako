@@ -15,10 +15,15 @@ export type Dialogue = {
   text: RichText;
 };
 
+export type Camera = {
+  description: RichText;
+};
+
 export type Segment = {
   picture: Picture;
   action: Action;
   dialogue: Dialogue;
+  camera: Camera;
   soundEffect: SoundEffect;
   duration: Duration;
 };
@@ -38,6 +43,7 @@ export const emptySegment = (): Segment => ({
   picture: { kind: "image", image: "" },
   action: { description: "" },
   dialogue: { text: "" },
+  camera: { description: "" },
   soundEffect: { name: "", assetPath: "" },
   duration: 1,
 });

@@ -40,11 +40,12 @@ const HEADERS: string[] = [
   "PICTURE",
   "DIALOGUE",
   "ACTION",
+  "CAMERA",
   "SOUNDEFFECT",
   "DUR",
 ];
 
-type SegmentField = "dialogue" | "action" | "soundEffect";
+type SegmentField = "dialogue" | "action" | "camera" | "soundEffect";
 
 const fieldValue = (segment: Segment, field: SegmentField): RichTextValue => {
   switch (field) {
@@ -52,6 +53,8 @@ const fieldValue = (segment: Segment, field: SegmentField): RichTextValue => {
       return segment.dialogue.text;
     case "action":
       return segment.action.description;
+    case "camera":
+      return segment.camera.description;
     case "soundEffect":
       return segment.soundEffect.name;
   }
@@ -71,6 +74,9 @@ const withFieldValue = (
       break;
     case "action":
       segment.action.description = value;
+      break;
+    case "camera":
+      segment.camera.description = value;
       break;
     case "soundEffect":
       segment.soundEffect.name = value;
@@ -485,7 +491,7 @@ export default function Storyboard({
             onOpen={() => setSceneView(scene.id)}
             drag={slateDrag(scene.id)}
           />
-          <td className="empty-scene" colSpan={6}>
+          <td className="empty-scene" colSpan={7}>
             No cuts — open the scene to add one.
           </td>
         </tr>,
@@ -574,6 +580,7 @@ export default function Storyboard({
             />
             {editableCell(cut, segmentIndex, "dialogue", segment)}
             {editableCell(cut, segmentIndex, "action", segment)}
+            {editableCell(cut, segmentIndex, "camera", segment)}
             {editableCell(cut, segmentIndex, "soundEffect", segment)}
             {durationCell(cut, segmentIndex, segment)}
           </tr>,
@@ -593,6 +600,7 @@ export default function Storyboard({
           <col className="col-scene" />
           <col className="col-cd" />
           <col className="col-pic" />
+          <col />
           <col />
           <col />
           <col />
