@@ -223,20 +223,28 @@ export const compilePrompt = ({
         if (picture.style) followed.push("style");
         if (picture.character) followed.push("characters");
         if (picture.objects) followed.push("objects");
-        if (pictureId && followed.length > 0) {
+        if (pictureId) {
           const index = pictureImageIndex(pictureId);
           if (index) {
-            const list =
-              followed.length > 1
-                ? `${followed.slice(0, -1).join(", ")} and ${followed[followed.length - 1]}`
-                : followed[0];
-            lines.push(
-              `${indent}The ${list} specified in @Image ${index} must be strictly followed for Cut ${cutNo}.`,
-            );
+            const sentences: string[] = [];
+            if (followed.length > 0) {
+              const list =
+                followed.length > 1
+                  ? `${followed.slice(0, -1).join(", ")} and ${followed[followed.length - 1]}`
+                  : followed[0];
+              sentences.push(
+                `The ${list} specified in @Image ${index} must be strictly followed for Cut ${cutNo}.`,
+              );
+            }
+            if (picture.overlay) {
+              sentences.push(
+                `Replace the character cutout in @Image ${index} with the actual character design.`,
+              );
+            }
+            if (sentences.length > 0) {
+              lines.push(indent + sentences.join(" "));
+            }
           }
-        }
-        if (pictureId && picture.overlay) {
-          lines.push(`${indent}Overlay the character on top.`);
         }
       });
 
