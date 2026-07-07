@@ -101,6 +101,14 @@ function SlatePreview({ entity }: { entity: Entity }) {
   ) : null;
 }
 
+type SlateDrag = {
+  dropTarget: boolean;
+  onDragStart: () => void;
+  onDragOver: () => void;
+  onDrop: () => void;
+  onDragEnd: () => void;
+};
+
 function SlateCell({
   scene,
   cuts,
@@ -108,6 +116,7 @@ function SlateCell({
   rowCount,
   ontology,
   onOpen,
+  drag,
 }: {
   scene: Scene;
   cuts: Cut[];
@@ -115,12 +124,31 @@ function SlateCell({
   rowCount: number;
   ontology: Ontology;
   onOpen: () => void;
+  drag: SlateDrag;
 }) {
   const set = scene.set ? ontology[scene.set] : undefined;
   const names = (ids: EntityId[]) =>
     ids.map((id) => ontology[id]?.name ?? id).join(" · ");
   return (
-    <td className="slate-cell" rowSpan={rowCount} onClick={onOpen}>
+    <td
+      className={"slate-cell" + (drag.dropTarget ? " slate-drop" : "")}
+      rowSpan={rowCount}
+      onClick={onOpen}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = "move";
+        drag.onDragStart();
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        drag.onDragOver();
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        drag.onDrop();
+      }}
+      onDragEnd={drag.onDragEnd}
+    >
       <div className="slate-wrap">
         <p className="scene-no">
           SCENE {String(sceneNumber).padStart(2, "0")}
@@ -216,6 +244,8 @@ export default function Storyboard({
   const [sceneView, setSceneView] = useState<SceneId | null>(null);
   const [selected, setSelected] = useState<Set<CutId>>(new Set());
   const [genOpen, setGenOpen] = useState(false);
+  const [dragScene, setDragScene] = useState<SceneId | null>(null);
+  const [dropScene, setDropScene] = useState<SceneId | null>(null);
 
   const load = useCallback(async () => {
     const [storyboard, scenes, cuts, entities, resourceMap] =
@@ -388,6 +418,44 @@ export default function Storyboard({
     );
   };
 
+  const removeCut = async (sceneId: SceneId, cutId: CutId) => {
+    await api.deleteCut(sceneId, cutId);
+    setSelected((prev) => {
+      const next = new Set(prev);
+      next.delete(cutId);
+      return next;
+    });
+    await load();
+  };
+
+  const swapScenes = async (a: SceneId, b: SceneId) => {
+    if (a === b) return;
+    const next = [...order];
+    const indexA = next.indexOf(a);
+    const indexB = next.indexOf(b);
+    if (indexA < 0 || indexB < 0) return;
+    [next[indexA], next[indexB]] = [next[indexB], next[indexA]];
+    await api.updateStoryboard(next);
+    await load();
+  };
+
+  const slateDrag = (sceneId: SceneId): SlateDrag => ({
+    dropTarget: dropScene === sceneId,
+    onDragStart: () => setDragScene(sceneId),
+    onDragOver: () => {
+      if (dragScene && dragScene !== sceneId) setDropScene(sceneId);
+    },
+    onDrop: () => {
+      if (dragScene) swapScenes(dragScene, sceneId);
+      setDragScene(null);
+      setDropScene(null);
+    },
+    onDragEnd: () => {
+      setDragScene(null);
+      setDropScene(null);
+    },
+  });
+
   const rows: ReactNode[] = [];
   let cutNo = 0;
 
@@ -395,6 +463,29 @@ export default function Storyboard({
     const cuts = sceneCuts(scene);
     const lastCut = cuts.length - 1;
     const rowCount = segmentCount(cuts);
+
+    if (cuts.length === 0) {
+      rows.push(
+        <tr
+          key={scene.id}
+          className={sceneIndex > 0 ? "scene-start scene-end" : "scene-end"}
+        >
+          <SlateCell
+            scene={scene}
+            cuts={cuts}
+            sceneNumber={sceneIndex + 1}
+            rowCount={1}
+            ontology={ontology}
+            onOpen={() => setSceneView(scene.id)}
+            drag={slateDrag(scene.id)}
+          />
+          <td className="empty-scene" colSpan={6}>
+            No cuts — open the scene to add one.
+          </td>
+        </tr>,
+      );
+      return;
+    }
 
     cuts.forEach((cut, cutIndex) => {
       cutNo++;
@@ -421,6 +512,7 @@ export default function Storyboard({
                 rowCount={rowCount}
                 ontology={ontology}
                 onOpen={() => setSceneView(scene.id)}
+                drag={slateDrag(scene.id)}
               />
             ) : null}
             {segmentIndex === 0 ? (
@@ -433,6 +525,16 @@ export default function Storyboard({
                 rowSpan={cut.segments.length}
                 onClick={() => toggleCut(cut.id)}
               >
+                <button
+                  className="cut-remove"
+                  title="Delete cut"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeCut(scene.id, cut.id);
+                  }}
+                >
+                  ×
+                </button>
                 <div className="cd-box">{cutNo}</div>
               </td>
             ) : null}

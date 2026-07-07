@@ -369,6 +369,8 @@ tr:first-child .scene-no {
 }
 
 .picture img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -378,6 +380,10 @@ tr:first-child .scene-no {
 
 .board .slate-cell {
   cursor: pointer;
+}
+
+.board td.slate-drop {
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .cell-editable {
@@ -436,7 +442,27 @@ tr:first-child .scene-no {
 }
 
 .board .cut-no {
+  position: relative;
   cursor: pointer;
+}
+
+.cut-remove {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.board td.empty-scene {
+  color: var(--muted);
+  font-size: 12.5px;
 }
 
 .board .cut-selected .cd-box {
