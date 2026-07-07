@@ -16,6 +16,7 @@ import {
   type CutId,
   type Entity,
   type EntityId,
+  type Resource,
   type RichText as RichTextValue,
   type Scene,
   type SceneId,
@@ -24,6 +25,7 @@ import {
 import {
   entityPreviewKey,
   entityPreviewUrl,
+  isWorld,
   type ResourceMap,
 } from "../../preview";
 import { uploadResource } from "../../upload";
@@ -199,22 +201,79 @@ function SlateCell({
   );
 }
 
+function ResourcePicker({
+  resources,
+  onPick,
+  onClose,
+}: {
+  resources: ResourceMap;
+  onPick: (resource: Resource) => void;
+  onClose: () => void;
+}) {
+  const all = Object.values(resources);
+  return (
+    <div className="scene-overlay" onClick={onClose}>
+      <div className="picker-box" onClick={(e) => e.stopPropagation()}>
+        <header className="picker-head">
+          <p className="picker-title">SELECT RESOURCE</p>
+          <button className="pic-play" onClick={onClose}>
+            ✕
+          </button>
+        </header>
+        {all.length > 0 ? (
+          <div className="picker-grid">
+            {all.map((resource) => (
+              <button
+                key={resource.id}
+                className="picker-item"
+                onClick={() => onPick(resource)}
+              >
+                <div className="picker-thumb">
+                  <PictureView
+                    picture={
+                      isWorld(resource.path)
+                        ? { kind: "sceneShot", sceneShot: resource.id }
+                        : { kind: "image", image: resource.id }
+                    }
+                    resources={resources}
+                  />
+                </div>
+                <p className="picker-caption">
+                  {resource.caption || resource.id}
+                </p>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="picker-empty">No resources in this project yet.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function PictureCell({
   segment,
   resources,
   onUpload,
+  onPick,
 }: {
   segment: Segment;
   resources: ResourceMap;
   onUpload: (file: File) => void;
+  onPick: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <td className="pic-cell">
       <div className="picture">
         <PictureView picture={segment.picture} resources={resources} />
+        <button className="pic-upload pic-pick" title="Pick existing resource" onClick={onPick}>
+          ▦
+        </button>
         <button
           className="pic-upload"
+          title="Upload new resource"
           onClick={() => inputRef.current?.click()}
         >
           ↑
@@ -254,6 +313,10 @@ export default function Storyboard({
   const [genOpen, setGenOpen] = useState(false);
   const [dragScene, setDragScene] = useState<SceneId | null>(null);
   const [dropScene, setDropScene] = useState<SceneId | null>(null);
+  const [picking, setPicking] = useState<{
+    cut: Cut;
+    segmentIndex: number;
+  } | null>(null);
 
   const load = useCallback(async () => {
     const [storyboard, scenes, cuts, entities, resourceMap] =
@@ -357,6 +420,17 @@ export default function Storyboard({
     const resource = await uploadResource(file);
     const next = structuredClone(cut);
     next.segments[segmentIndex].picture = { kind: "image", image: resource.id };
+    await api.updateCut(next);
+    await load();
+  };
+
+  const pickPicture = async (resource: Resource) => {
+    if (!picking) return;
+    const next = structuredClone(picking.cut);
+    next.segments[picking.segmentIndex].picture = isWorld(resource.path)
+      ? { kind: "sceneShot", sceneShot: resource.id }
+      : { kind: "image", image: resource.id };
+    setPicking(null);
     await api.updateCut(next);
     await load();
   };
@@ -577,6 +651,7 @@ export default function Storyboard({
               segment={segment}
               resources={resources}
               onUpload={(file) => uploadPicture(cut, segmentIndex, file)}
+              onPick={() => setPicking({ cut, segmentIndex })}
             />
             {editableCell(cut, segmentIndex, "dialogue", segment)}
             {editableCell(cut, segmentIndex, "action", segment)}
@@ -671,6 +746,14 @@ export default function Storyboard({
           ontology={ontology}
           onChanged={load}
           onClose={() => setSceneView(null)}
+        />
+      ) : null}
+
+      {picking ? (
+        <ResourcePicker
+          resources={resources}
+          onPick={pickPicture}
+          onClose={() => setPicking(null)}
         />
       ) : null}
 
