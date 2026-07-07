@@ -13,6 +13,7 @@ pub mod store;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let _ = dotenvy::from_path(concat!(env!("CARGO_MANIFEST_DIR"), "/.env"));
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
