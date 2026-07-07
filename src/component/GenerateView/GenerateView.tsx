@@ -13,7 +13,7 @@ import { collectAssets, compilePrompt } from "./prompt";
 import "./GenerateView.css";
 
 const RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9"];
-const RESOLUTIONS = ["480p", "720p", "1080p", "2k", "4k"];
+const RESOLUTIONS = ["480p", "720p", "1080p", "2K", "4K"];
 const MAX_IMAGES = 9;
 
 export default function GenerateView({

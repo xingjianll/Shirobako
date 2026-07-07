@@ -1,17 +1,25 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-const TASKS_URL: &str = "https://ark.ap-southeast.bytepluses.com/api/v3/contents/generations/tasks";
-const DEFAULT_MODEL: &str = "dreamina-seedance-2-0-260128";
+const VIDEOS_URL: &str = "https://openrouter.ai/api/v1/videos";
+const DEFAULT_MODEL: &str = "bytedance/seedance-2.0";
 
 fn model() -> String {
     std::env::var("SEEDANCE_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.to_string())
 }
 
 fn auth() -> Result<String, String> {
-    let key = std::env::var("ARK_API_KEY")
-        .map_err(|_| "ARK_API_KEY environment variable is not set".to_string())?;
+    let key = std::env::var("OPENROUTER_API_KEY")
+        .map_err(|_| "OPENROUTER_API_KEY environment variable is not set".to_string())?;
     Ok(format!("Bearer {key}"))
+}
+
+fn normalize_resolution(resolution: &str) -> String {
+    match resolution {
+        "2k" => "2K".to_string(),
+        "4k" => "4K".to_string(),
+        other => other.to_string(),
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -29,26 +37,30 @@ pub async fn submit_generation(
     ratio: String,
     resolution: String,
 ) -> Result<String, String> {
-    let mut content = vec![json!({ "type": "text", "text": prompt })];
-    for url in images {
-        content.push(json!({
-            "type": "image_url",
-            "image_url": { "url": url },
-            "role": "reference_image"
-        }));
-    }
-    let body = json!({
+    let references: Vec<Value> = images
+        .iter()
+        .map(|url| {
+            json!({
+                "type": "image_url",
+                "image_url": { "url": url }
+            })
+        })
+        .collect();
+    let mut body = json!({
         "model": model(),
-        "content": content,
-        "ratio": ratio,
-        "resolution": resolution,
+        "prompt": prompt,
         "duration": duration,
+        "aspect_ratio": ratio,
+        "resolution": normalize_resolution(&resolution),
         "generate_audio": true
     });
+    if !references.is_empty() {
+        body["input_references"] = Value::Array(references);
+    }
 
     let client = reqwest::Client::new();
     let response = client
-        .post(TASKS_URL)
+        .post(VIDEOS_URL)
         .header("Authorization", auth()?)
         .json(&body)
         .send()
@@ -64,14 +76,14 @@ pub async fn submit_generation(
         .get("id")
         .and_then(|id| id.as_str())
         .map(|id| id.to_string())
-        .ok_or(format!("no task id in response: {text}"))
+        .ok_or(format!("no job id in response: {text}"))
 }
 
 #[tauri::command]
 pub async fn query_generation(generation_id: String) -> Result<GenerationStatus, String> {
     let client = reqwest::Client::new();
     let response = client
-        .get(format!("{TASKS_URL}/{generation_id}"))
+        .get(format!("{VIDEOS_URL}/{generation_id}"))
         .header("Authorization", auth()?)
         .send()
         .await
@@ -82,18 +94,23 @@ pub async fn query_generation(generation_id: String) -> Result<GenerationStatus,
         return Err(format!("{status}: {text}"));
     }
     let value: Value = serde_json::from_str(&text).map_err(|e| format!("{e}: {text}"))?;
-    let task_status = value
+    let job_status = value
         .get("status")
         .and_then(|s| s.as_str())
-        .unwrap_or("unknown")
-        .to_string();
+        .unwrap_or("unknown");
+    let mapped = match job_status {
+        "pending" => "queued",
+        "in_progress" => "running",
+        "completed" => "succeeded",
+        _ => "failed",
+    };
     let video_url = value
-        .get("content")
-        .and_then(|c| c.get("video_url"))
-        .and_then(|u| u.as_str())
-        .map(|u| u.to_string());
+        .get("unsigned_urls")
+        .and_then(|urls| urls.get(0))
+        .and_then(|url| url.as_str())
+        .map(|url| url.to_string());
     Ok(GenerationStatus {
-        status: task_status,
+        status: mapped.to_string(),
         video_url,
     })
 }
