@@ -344,6 +344,34 @@ export default function Storyboard({
     segmentIndex: number;
   } | null>(null);
   const [style, setStyle] = useState("");
+  const dragY = useRef(0);
+
+  useEffect(() => {
+    if (!dragScene) return;
+    dragY.current = 0;
+    const onDragOver = (e: DragEvent) => {
+      dragY.current = e.clientY;
+    };
+    document.addEventListener("dragover", onDragOver);
+    const EDGE = 90;
+    const MAX_STEP = 18;
+    let frame = 0;
+    const step = () => {
+      const y = dragY.current;
+      const height = window.innerHeight;
+      if (y > 0 && y < EDGE) {
+        window.scrollBy(0, -MAX_STEP * (1 - y / EDGE));
+      } else if (y > height - EDGE) {
+        window.scrollBy(0, MAX_STEP * (1 - (height - y) / EDGE));
+      }
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => {
+      document.removeEventListener("dragover", onDragOver);
+      cancelAnimationFrame(frame);
+    };
+  }, [dragScene]);
 
   const load = useCallback(async () => {
     const [storyboard, scenes, cuts, entities, resourceMap, projectStyle] =
