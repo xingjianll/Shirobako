@@ -34,6 +34,7 @@ import {
 import { uploadResource } from "../../upload";
 import Player, { buildPlaylist } from "../Player/Player";
 import PictureView from "../PictureView/PictureView";
+import ResourcePicker from "../ResourcePicker/ResourcePicker";
 import RichText, { type Ontology } from "../RichText/RichText";
 import SceneView from "../SceneView/SceneView";
 import GenerateView from "../GenerateView/GenerateView";
@@ -201,57 +202,6 @@ function SlateCell({
         <div className="stats-spacer" />
       </div>
     </td>
-  );
-}
-
-function ResourcePicker({
-  resources,
-  onPick,
-  onClose,
-}: {
-  resources: ResourceMap;
-  onPick: (resource: Resource) => void;
-  onClose: () => void;
-}) {
-  const all = Object.values(resources);
-  return (
-    <div className="scene-overlay" onClick={onClose}>
-      <div className="picker-box" onClick={(e) => e.stopPropagation()}>
-        <header className="picker-head">
-          <p className="picker-title">SELECT RESOURCE</p>
-          <button className="pic-play" onClick={onClose}>
-            ✕
-          </button>
-        </header>
-        {all.length > 0 ? (
-          <div className="picker-grid">
-            {all.map((resource) => (
-              <button
-                key={resource.id}
-                className="picker-item"
-                onClick={() => onPick(resource)}
-              >
-                <div className="picker-thumb">
-                  <PictureView
-                    picture={
-                      isWorld(resource.path)
-                        ? sceneShotPicture(resource.id)
-                        : imagePicture(resource.id)
-                    }
-                    resources={resources}
-                  />
-                </div>
-                <p className="picker-caption">
-                  {resource.caption || resource.id}
-                </p>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="picker-empty">No resources in this project yet.</p>
-        )}
-      </div>
-    </div>
   );
 }
 

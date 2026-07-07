@@ -6,11 +6,12 @@ import {
   type ReactNode,
 } from "react";
 import { api } from "../../api";
-import type { Entity, EntityId } from "../../domain";
+import type { Entity, EntityId, Resource } from "../../domain";
 import type { ResourceMap } from "../../preview";
 import { uploadResource } from "../../upload";
 import type { Ontology as OntologyMap } from "../RichText/RichText";
 import ResourceCard from "../ResourceCard/ResourceCard";
+import ResourcePicker from "../ResourcePicker/ResourcePicker";
 import RichText from "../RichText/RichText";
 import Tap from "../Tap/Tap";
 import "../Storyboard/Storyboard.css";
@@ -38,6 +39,7 @@ export default function Ontology({
   const [ontology, setOntology] = useState<OntologyMap>({});
   const [resources, setResources] = useState<ResourceMap>({});
   const [selectedId, setSelectedId] = useState<EntityId | null>(null);
+  const [picking, setPicking] = useState(false);
   const uploadRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -86,6 +88,17 @@ export default function Ontology({
   const uploadToEntity = async (file: File) => {
     if (!selected) return;
     const resource = await uploadResource(file);
+    await api.updateEntity({
+      ...selected,
+      resources: [...selected.resources, resource.id],
+    });
+    await load();
+  };
+
+  const linkToEntity = async (resource: Resource) => {
+    if (!selected) return;
+    setPicking(false);
+    if (selected.resources.includes(resource.id)) return;
     await api.updateEntity({
       ...selected,
       resources: [...selected.resources, resource.id],
@@ -172,12 +185,20 @@ export default function Ontology({
               ) : null}
               <h3 className="entity-res-head">
                 RESOURCES
-                <button
-                  className="entity-add"
-                  onClick={() => uploadRef.current?.click()}
-                >
-                  ＋ UPLOAD
-                </button>
+                <span className="entity-res-actions">
+                  <button
+                    className="entity-add"
+                    onClick={() => setPicking(true)}
+                  >
+                    ＋ SELECT
+                  </button>
+                  <button
+                    className="entity-add"
+                    onClick={() => uploadRef.current?.click()}
+                  >
+                    ＋ UPLOAD
+                  </button>
+                </span>
               </h3>
               <input
                 ref={uploadRef}
@@ -209,6 +230,14 @@ export default function Ontology({
           )}
         </section>
       </div>
+      {picking && selected ? (
+        <ResourcePicker
+          resources={resources}
+          exclude={selected.resources}
+          onPick={linkToEntity}
+          onClose={() => setPicking(false)}
+        />
+      ) : null}
       <footer className="masthead">
         {nav}
         <p className="mast-total">{entities.length} entities</p>

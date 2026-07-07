@@ -107,6 +107,12 @@
   color: var(--muted);
 }
 
+.entity-res-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
 .entity-res-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
