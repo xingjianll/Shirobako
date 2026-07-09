@@ -1,14 +1,5 @@
-action dialogue soundeffect + layout goes into generation
+WIP.
 
-a scene contains multiple cuts.
+A harness for seedance2.0
 
-a scene can reference entities.
-
-the entities of a story is called the ontology of the story.
-
-entities can be roughly split into character, setting, prop.
-
-each entity can have assets i.e. pictures or sound.
-
-each cut has an optional layout.
-layout is generated from picture + assets, or it can be composed.
+<img width="1282" height="917" alt="Screenshot 2026-07-09 at 18 30 18" src="https://github.com/user-attachments/assets/a49458f4-14d7-43bc-ab26-55817ba5dfb9" />
